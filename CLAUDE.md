@@ -30,6 +30,7 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy studio
 QT_QPA_PLATFORM=offscreen uv run pytest  # logic + GUI smoke tests
 uv run pytest -m render                  # Manim renders of the demo (slow)
+uv run studio-mcp                        # the MCP server (stdio), see .mcp.json
 ```
 
 System packages: ffmpeg, cairo and pango (dev headers to build manimpango), and for Qt on

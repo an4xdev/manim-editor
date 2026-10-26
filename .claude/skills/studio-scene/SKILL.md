@@ -26,6 +26,14 @@ git diff <that commit> -- <episode>/animations.md <episode>/timing.json <episode
 
 Change only what that diff calls for.
 
+## Tools
+
+When the `studio` MCP server is connected (`.mcp.json`), use its tools: `get_scene` to read
+everything a scene needs, `write_scene` to write it (validated, formatted, returns the check
+problems), `set_beats` / `pin_beat` / `set_note` for beats, pins and notes, `check`, and
+`render_still` (by `beat` or `seconds`) to look at exact frames. Without it, use the files and
+the `studio-*` commands below.
+
 ## The loop
 
 1. Read the scene's beats (`animations.md`, `- Beats:` under `## SNN — Title`), its pins

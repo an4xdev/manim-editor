@@ -56,6 +56,8 @@ voice waveform) with the beat panel beside it.
 - Claude follows `.claude/skills/studio-scene/SKILL.md`: write `scenes/SNN.json` →
   `studio-check <episode> SNN` → `--stills` and look at them → fix → commit with the beats.
 - Notes (scene, beat, element, key) are requests to Claude; Claude clears them when applied.
+- The `studio` MCP server (`uv run studio-mcp`, registered in `.mcp.json`) gives Claude typed
+  tools: get/write scenes, beats, pins, notes, elements, check, stills as images, render.
 
 ## Desktop build and CI
 

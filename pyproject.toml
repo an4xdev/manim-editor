@@ -2,7 +2,7 @@
 name = "studio"
 version = "0.1.0"
 description = "A desktop editor for animated scenes, rendered by Manim"
-readme = "PLAN.md"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "manim>=0.19",
@@ -12,6 +12,7 @@ dependencies = [
     "soundfile>=0.12",
     "numpy>=1.26",
     "jsonschema>=4.21",
+    "mcp>=1.2,<2",
 ]
 
 [project.optional-dependencies]
@@ -34,6 +35,7 @@ studio-render = "studio.render:main"
 studio-shorts = "studio.shorts:main"
 studio-build = "studio.build:main"
 studio-check = "studio.check:main"
+studio-mcp = "studio.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]

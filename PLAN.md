@@ -46,7 +46,7 @@ Decisions already made by the author (do not reopen them):
 Stack: **PySide6** (Qt Widgets, a `QPainter` canvas widget, `QMediaPlayer` + `QAudioOutput`
 for playback, `QFileSystemWatcher`, `QUndoStack`, `QProcess` for background renders),
 **pyqtgraph** (voice waveform in the timeline), **qtawesome** (icons), `manim`,
-`soundfile`, `numpy`, `jsonschema`. Kokoro is the optional extra `[tts]` (torch is heavy;
+`soundfile`, `numpy`, `jsonschema`, `mcp` (the MCP server for Claude). Kokoro is the optional extra `[tts]` (torch is heavy;
 CI never installs it). ffmpeg and ffprobe on `PATH`; Manim needs cairo and pango.
 Dev: `pytest`, `pytest-qt`, `ruff`, `mypy`; build: `pyinstaller`.
 Nothing else without asking.
@@ -70,6 +70,7 @@ studio/                       repository root
 │   ├── shorts.py             `studio-shorts <episode> [S01 ...] [-q h] [--cta "..."]`
 │   ├── build.py              `studio-build <episode> [-q l] [--cta "..."]`: missing audio + film + clips
 │   ├── check.py              `studio-check <episode> [S01 ...] [--stills]`: validation for Claude
+│   ├── mcp_server.py         `studio-mcp`: MCP server (stdio) with typed tools for Claude
 │   ├── app.py                `studio <episode>`: the desktop app
 │   ├── canvas.py             Qt drawing of state_at(); selection, drag, handles
 │   ├── theme.py              colour tokens, QSS, icons (see *Look and feel*)
@@ -79,6 +80,8 @@ studio/                       repository root
 │   ├── schema/scene.schema.json, element.schema.json
 │   └── library/              built-in elements (JSON), one file each
 ├── demo/                     a small episode used by every phase (phase 1)
+├── README.md
+├── .mcp.json                 registers studio-mcp for Claude Code
 ├── .claude/skills/studio-scene/SKILL.md
 ├── .github/workflows/        ci.yml (lint, types, tests, demo render), release.yml (tag v*)
 ├── studio.spec               PyInstaller spec for the desktop build
@@ -476,6 +479,12 @@ least 25 characters long. A cue runs from its first word's `start` to its last w
   `style.json` names, and the loop: write `SNN.json` → `studio-check <episode> SNN` →
   render stills at each beat (`--stills`) and look at them → fix → commit with the beats it
   implements.
+- `studio-mcp` (`mcp_server.py`, FastMCP from the `mcp` SDK, stdio; registered in
+  `.mcp.json`): typed tools over the same code — `list_scenes`, `get_scene` (document, beats,
+  pins with seconds, words, style, available elements), `write_scene` (schema-validated,
+  stable formatting, returns the check problems), `set_beats` (pins renumbered), `pin_beat`,
+  `set_note`, `get_element`, `save_element`, `check`, `render_still` (returns the frame as an
+  image), `render`. Claude still changes the episode's files; the app still makes no AI calls.
 - `check.py`: schema validation, unknown element/target ids, anchors that do not resolve
   or are stale, keys out of time order, actions that overrun their beat, elements
   partly outside the frame or under a caption/title area in either format. Prints one line
