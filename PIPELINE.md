@@ -17,3 +17,10 @@ Every command takes the episode folder first. `demo/` is a small episode to try 
    `.srt` and `.chapters.txt` beside it. Logs in `media/logs/`; "late" warnings are printed.
    - `--format vertical` → `media/vertical/<quality>/`, captions off, nothing joined.
    - `--no-captions` → `media/no_captions/<quality>/`, nothing joined.
+8. **Vertical clips**: `uv run studio-shorts <episode> [S01 ...] -q h [--cta "..."]` →
+   `media/shorts/SNN.mp4` (1080×1920). Needs, per scene, its vertical render (scenes with
+   `"vertical"` in `formats`) or its `--no-captions` render (the rest, cropped per beat).
+9. **Everything at once**: `uv run studio-build <episode> -q l` — missing audio, the film with
+   `.srt` and chapters, the renders the clips need, and the clips; stops at the first failure.
+10. **Music** (optional): `"music": {"file": "sounds/bed.mp3", "gain": -18, "duck": -12}` in
+   `style.json`; mixed under the film and cut to each clip's time, ducked under the voice.
