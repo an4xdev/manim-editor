@@ -43,3 +43,29 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: uv run pytest -q
+
+  render:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libcairo2-dev libpango1.0-dev \
+            pkg-config fonts-noto-core
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Render tests
+        run: uv run pytest -m render -q
+      - name: Demo film
+        run: uv run studio-build demo -q l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-film
+          path: |
+            demo/media/demo_480p15.*
+            demo/media/shorts/

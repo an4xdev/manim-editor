@@ -214,7 +214,8 @@ class Evaluator:
 
     def _appear_time(self, path: str) -> float:
         times = []
-        if path in self.key_times and self.key_times[path]:
+        # keys decide when a top-level element appears; a part comes with its element
+        if "." not in path and self.key_times.get(path):
             times.append(self.key_times[path][0])
         for a in self.actions:
             if a.target == path and a.action["do"] in APPEARING:
