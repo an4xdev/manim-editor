@@ -24,3 +24,28 @@ Every command takes the episode folder first. `demo/` is a small episode to try 
    `.srt` and chapters, the renders the clips need, and the clips; stops at the first failure.
 10. **Music** (optional): `"music": {"file": "sounds/bed.mp3", "gain": -18, "duck": -12}` in
    `style.json`; mixed under the film and cut to each clip's time, ducked under the voice.
+
+## The app
+
+`uv run studio <episode>` opens the editor. Scenes on the left (duration next to target,
+● stale audio, ⚠ stale pins), the canvas in the middle (16:9 / 9:16, safe-zone guides),
+properties on the right, the timeline below (words, beats, keys, actions, camera, sounds,
+voice waveform) with the beat panel beside it.
+
+- **Space** plays voice and canvas together; click or drag on the timeline to scrub.
+- Select words on the timeline, then **Pin to selected words** in the beat panel; drag a
+  pin's edges to resize it; start/end/move buttons nudge it by one word.
+- Drag on the canvas to move, corner handles to scale, top handle to rotate (shift snaps to
+  15°). With the playhead on a key it changes that key, elsewhere it adds one anchored to the
+  word under the playhead; in 9:16 it goes into the key's `vertical` override.
+- Double-click an element row on the timeline to add a key; Delete removes the selected key,
+  action or sound. Keys snap to word starts and beat edges.
+- **Preview** / **Split** shows the Manim `-ql` render (re-rendered 2 s after a change,
+  cached in `media/studio/preview/`); the camera button renders a still at the playhead.
+- **Element** opens the element editor; shift-click several elements and use the group
+  button to make an element from the selection.
+- **Ask Claude** copies a ready prompt (draft from beats / apply the notes / review).
+- **Export** runs studio-render / studio-shorts / studio-build with the chosen quality; output
+  goes to the Log tab.
+- Every change is saved at once; Ctrl+Z undoes. When Claude changes a file the app reloads
+  it; if you were in the middle of an edit, a red banner asks: keep mine / take disk.

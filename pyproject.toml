@@ -57,6 +57,11 @@ check_untyped_defs = false
 warn_unused_ignores = false
 exclude = ["build/", "dist/"]
 
+[[tool.mypy.overrides]]
+# Qt signal lambdas that chain calls, and PySide6 stubs, give false positives here
+module = ["studio.app", "studio.timeline", "studio.properties", "studio.elements", "studio.canvas", "studio.preview", "studio.session"]
+disable_error_code = ["func-returns-value", "misc", "union-attr"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["render: renders with Manim and ffmpeg (slow)"]

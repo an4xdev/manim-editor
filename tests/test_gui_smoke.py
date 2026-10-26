@@ -1,0 +1,142 @@
+"""GUI smoke tests (pytest-qt, offscreen): open the demo, edit, undo, beats, watcher."""
+
+import json
+
+import pytest
+from PySide6.QtCore import QPointF, Qt
+
+from studio.app import MainWindow
+from studio.episode import Episode
+from studio.session import Session
+
+
+@pytest.fixture
+def win(qtbot, demo):
+    w = MainWindow(demo)
+    qtbot.addWidget(w)
+    w.resize(1400, 900)
+    w.show()
+    qtbot.waitExposed(w)
+    return w
+
+
+def scene_json(demo, scene="S01"):
+    return json.loads((demo / "scenes" / f"{scene}.json").read_text())
+
+
+def test_opens_demo(win):
+    assert win.s.scene == "S01"
+    assert win.scene_list.count() == 2
+    assert win.element_list.count() >= 6
+    win.open_scene("S02")
+    assert win.s.scene == "S02" and win.timeline.rows()[3].target == "pc"
+
+
+def test_drag_on_canvas_writes_a_key_and_undo_restores(win, qtbot, demo):
+    before = (demo / "scenes" / "S01.json").read_text()
+    win.set_time(5.0)
+    canvas = win.canvas
+    ev = win.s.evaluator()
+    box = canvas.node_box(ev, ev.state_at(5.0), "timer")
+    start = canvas.screen_rect(box).center()
+    qtbot.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
+    canvas.mouseMoveEvent(_move_event(start + QPointF(40, -20)))
+    qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=(start + QPointF(40, -20)).toPoint())
+    track = next(t for t in scene_json(demo)["tracks"] if t["target"] == "timer")
+    assert len(track["keys"]) == 2
+    new_key = track["keys"][1]
+    assert "word" in new_key["at"] and new_key["x"] > 2.6 and new_key["y"] > 0
+    win.s.undo.undo()
+    assert (demo / "scenes" / "S01.json").read_text() == before
+
+
+def test_vertical_edit_goes_into_override(win, demo):
+    win.set_format("vertical")
+    win.set_time(5.0)
+    win.s.edit("move", lambda: win.canvas._apply("timer", {"x": 0.5, "y": -1.0}))
+    track = next(t for t in scene_json(demo)["tracks"] if t["target"] == "timer")
+    key = track["keys"][-1]
+    assert key["vertical"] == {"x": 0.5, "y": -1.0}
+    assert "x" not in key
+
+
+def test_beat_edits_rewrite_animations_and_renumber_pins(win, demo):
+    s = win.s
+    pins_before = s.timing_data["beats"]["2"]["text"]
+    s.move_beat(2, -1)
+    ep = Episode(demo)
+    assert ep.all_beats()["S01"][0].startswith("A timer readout")
+    assert ep.scene_timing("S01")["beats"]["1"]["text"] == pins_before
+    s.add_beat("A brand new beat.")
+    assert ep.all_beats()["S01"][-1] == "A brand new beat."
+    assert ep.scene_timing("S01")["beats"]["4"]["from"] is None
+    s.pin(4, 20, 24)
+    assert ep.scene_timing("S01")["beats"]["4"]["text"] == "small journey across the network."
+    s.undo.undo()
+    assert Episode(demo).scene_timing("S01")["beats"]["4"]["from"] is None
+    with pytest.raises(ValueError):
+        s.reword_beat(1, "  ")
+
+
+def test_external_change_reloads_or_conflicts(qtbot, demo):
+    s = Session(demo)
+    s.open_scene("S01")
+    doc = scene_json(demo)
+    doc["note"] = "make it slower"
+    (demo / "scenes" / "S01.json").write_text(json.dumps(doc))
+    s.external_change(demo / "scenes" / "S01.json")
+    assert s.doc["note"] == "make it slower"
+    s.begin()  # an edit in progress
+    doc["note"] = "changed again"
+    (demo / "scenes" / "S01.json").write_text(json.dumps(doc))
+    with qtbot.waitSignal(s.conflict, timeout=1000):
+        s.external_change(demo / "scenes" / "S01.json")
+    assert s.doc["note"] == "make it slower"  # never merged silently
+    s.reload()
+    assert s.doc["note"] == "changed again"
+
+
+def test_ask_claude_prompt(win):
+    win.s.set_note("make it slower", 2)
+    text = win.s.ask_claude_prompt("auto")
+    assert "Apply the notes in S01" in text and "beat 2: make it slower" in text
+    assert "studio-check" in text
+
+
+def test_element_editor_saves_to_episode(win, demo, qtbot):
+    from studio.elements import ElementEditor
+
+    ed = ElementEditor(win.s, None, win)
+    qtbot.addWidget(ed)
+    ed.id_edit.setText("badge")
+    ed._rename()
+    ed.add_kind.setCurrentText("circle")
+    ed._add_child()
+    ed._add_child()
+    ed._moved(1, 0.5, 0.0)
+    ed._save("episode")
+    saved = json.loads((demo / "elements" / "badge.json").read_text())
+    assert [c["id"] for c in saved["children"]] == ["circle", "circle2"]
+    assert "badge" in win.s.lib.elements
+
+
+def test_make_element_from_selection(win, demo):
+    win.open_scene("S02")
+    win.s.make_element("pair", ["pc", "srv"], "episode")
+    doc = scene_json(demo, "S02")
+    assert [e["id"] for e in doc["elements"]][:1] == ["pair"]
+    assert (demo / "elements" / "pair.json").exists()
+
+
+def _move_event(pos):
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QMouseEvent
+
+    return QMouseEvent(
+        QEvent.Type.MouseMove,
+        pos,
+        pos,
+        Qt.MouseButton.NoButton,
+        Qt.MouseButton.LeftButton,
+        Qt.KeyboardModifier.NoModifier,
+    )
