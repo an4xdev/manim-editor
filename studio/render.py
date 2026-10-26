@@ -51,9 +51,22 @@ def film_path(ep: Episode, quality: str) -> Path:
     return ep.media / f"{ep.name}_{quality}.mp4"
 
 
+def python_exe() -> str:
+    """The Python that runs Manim and the command-line tools. In the frozen desktop build
+    the app is not a Python: take STUDIO_PYTHON, else python3 / python from PATH."""
+    if not getattr(sys, "frozen", False):
+        return sys.executable
+    return (
+        os.environ.get("STUDIO_PYTHON")
+        or shutil.which("python3")
+        or shutil.which("python")
+        or "python"
+    )
+
+
 def manim_command(quality: str, media_dir: Path, name: str, still: bool = False) -> list[str]:
     cmd = [
-        sys.executable,
+        python_exe(),
         "-m",
         "manim",
         "render",

@@ -4,6 +4,7 @@ the selected action or sound, the scene's settings, and `note` fields."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -478,7 +479,32 @@ class PropertiesPanel(QScrollArea):
             )
         )
         lay.addWidget(note)
+        add_sound = QPushButton("Add sound at playhead…")
+        add_sound.setIcon(theme.icon("music-note-plus"))
+        add_sound.clicked.connect(self._add_sound)
+        lay.addWidget(add_sound)
         hint = QLabel("Select an element on the canvas or a key on the timeline.")
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         lay.addWidget(hint)
+
+    def _add_sound(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        root = self.s.episode.root
+        start = root / "sounds"
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Sound",
+            str(start if start.exists() else root),
+            "Audio (*.wav *.mp3 *.ogg *.flac)",
+        )
+        if not path:
+            return
+        try:
+            rel = Path(path).resolve().relative_to(root)
+        except ValueError:
+            self.s.message.emit("Put the sound inside the episode folder (sounds/) first")
+            return
+        i = self.s.add_clip(rel.as_posix(), self.t, 0.0)
+        self.s.select(clip=i)

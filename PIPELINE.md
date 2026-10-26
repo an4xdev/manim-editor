@@ -49,3 +49,20 @@ voice waveform) with the beat panel beside it.
   goes to the Log tab.
 - Every change is saved at once; Ctrl+Z undoes. When Claude changes a file the app reloads
   it; if you were in the middle of an edit, a red banner asks: keep mine / take disk.
+
+## Claude
+
+- **Ask Claude** in the app copies a prompt; paste it into Claude Code in the repository.
+- Claude follows `.claude/skills/studio-scene/SKILL.md`: write `scenes/SNN.json` →
+  `studio-check <episode> SNN` → `--stills` and look at them → fix → commit with the beats.
+- Notes (scene, beat, element, key) are requests to Claude; Claude clears them when applied.
+
+## Desktop build and CI
+
+- CI (`.github/workflows/ci.yml`) on every push to `master`: ruff, mypy, pytest (with GUI
+  smoke tests offscreen), the render tests and `studio-build demo -q l` (artifact: the demo film
+  and clips).
+- Release: `git tag v0.1.0 && git push origin v0.1.0` builds the app with PyInstaller for
+  Linux and Windows and attaches the zips to a GitHub Release. Locally:
+  `uv run --group build pyinstaller studio.spec` → `dist/studio/`. The build runs renders and
+  exports with the Python on PATH (or `STUDIO_PYTHON`) that has `studio` and Manim installed.

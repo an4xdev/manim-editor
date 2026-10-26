@@ -43,7 +43,7 @@ Decisions already made by the author (do not reopen them):
 | Episode files | the formats below, unchanged, so an episode folder can move between projects |
 | Hand-written Manim scenes (`sNN_*.py`) | out of scope; every scene is a JSON document |
 
-Stack: **PySide6** (Qt Widgets, `QGraphicsView` canvas, `QMediaPlayer` + `QAudioOutput`
+Stack: **PySide6** (Qt Widgets, a `QPainter` canvas widget, `QMediaPlayer` + `QAudioOutput`
 for playback, `QFileSystemWatcher`, `QUndoStack`, `QProcess` for background renders),
 **pyqtgraph** (voice waveform in the timeline), **qtawesome** (icons), `manim`,
 `soundfile`, `numpy`, `jsonschema`. Kokoro is the optional extra `[tts]` (torch is heavy;
@@ -247,6 +247,13 @@ readable and git is the history of changes.
 - **Duration** is the voice-over's length; `duration` is only for a scene with no narration.
 - **Notes**: `note` on the scene, an element or a key, for requests to Claude.
 
+### How JsonScene draws
+
+Every frame one updater rebuilds the picture from `state_at` (primitives are cached by their
+props), and actions are drawn by Manim's own animation classes interpolated to the
+evaluator's progress. So `wait_until` only splits the waits at action starts; the scene
+tells Manim that nothing is static, so no frame is frozen into its background.
+
 ## Elements: primitives and the author's own
 
 Primitives: `rect` (corner radius), `circle`, `dot`, `line`, `arrow`, `polygon`, `path`
@@ -419,6 +426,10 @@ least 25 characters long. A cue runs from its first word's `start` to its last w
 - **Film caption line**: per scene, `captions.horizontal`: `"line"` or `"none"`.
 - **Vertical**: `captions.vertical`: `"karaoke"` or `"none"` (see below).
 - The canvas draws the caption areas so nothing important is placed under them.
+- In the 9:16 frame the vertical clip's title area is everything above the top of the
+  `shorts.py` picture square (`PICTURE_Y - 540` px) and the caption area everything below its
+  bottom plus `CAPTION_GAP`; a vertical render fills the whole 1080×1920 clip and the title
+  and captions are drawn over those areas.
 
 ## Render and export
 
@@ -488,6 +499,8 @@ least 25 characters long. A cue runs from its first word's `start` to its last w
 - `-m render` tests (excluded by default): `JsonScene` renders the demo at `-ql` in both
   formats; `studio-check demo` passes.
 - The demo's audio (`demo/audio/*.wav` and `*.json`) is committed, so nothing needs Kokoro.
+  It is a stand-in made word by word with espeak-ng (`demo/make_demo_audio.py`), because the
+  build environment could not reach huggingface.co; `studio-tts demo` replaces it.
 - `.github/workflows/ci.yml` on every push and PR to `master`: ruff (lint + format check),
   mypy, pytest, then the render tests; the demo film is uploaded as an artifact.
 - `.github/workflows/release.yml` on a `v*` tag: PyInstaller build of `studio` for Linux

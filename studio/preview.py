@@ -9,7 +9,6 @@ import contextlib
 import hashlib
 import json
 import os
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +19,7 @@ from PySide6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
 from studio import theme
 from studio.episode import Episode
 from studio.model import Library, Node, expand_scene
-from studio.render import SCENE_FILE
+from studio.render import SCENE_FILE, python_exe
 
 DEBOUNCE_MS = 2000
 
@@ -145,7 +144,7 @@ class PreviewRenderer(QObject):
             args.append("-s")
         args += [str(SCENE_FILE), "JsonScene"]
         self.started.emit(f"{'still' if kind == 'still' else 'preview'} {scene} ({fmt})")
-        self.proc.start(sys.executable, args)
+        self.proc.start(python_exe(), args)
 
     def _read(self) -> None:
         if self.proc is not None:

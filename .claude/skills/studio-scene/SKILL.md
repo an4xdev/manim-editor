@@ -1,0 +1,128 @@
+---
+name: studio-scene
+description: Write or change a Studio scene document (scenes/SNN.json) from its beats and pins, apply the author's notes, and check it with studio-check and stills. Use for any work on an episode's scenes, beats, pins or elements.
+---
+
+# Studio scenes
+
+A scene is a JSON document in `<episode>/scenes/SNN.json`. The author edits it in the app
+(`uv run studio <episode>`), you edit the file; the app reloads it. `PLAN.md` is the full
+spec; this is what you need to write scenes.
+
+## The working order
+
+`lector.md` → audio (`studio-tts`) → beats in `animations.md` pinned in `timing.json` (you
+draft, the author tweaks in the app) → you review the tweaked beats and ask about anything
+unclear → scene documents → render. When an earlier file changes, update the later ones in
+the same turn or name them as stale.
+
+What is left to do in a scene is the diff of its beats, pins and narration since the commit
+that last touched `scenes/SNN.json`:
+
+```
+git log -1 --format=%H -- <episode>/scenes/SNN.json
+git diff <that commit> -- <episode>/animations.md <episode>/timing.json <episode>/lector.md
+```
+
+Change only what that diff calls for.
+
+## The loop
+
+1. Read the scene's beats (`animations.md`, `- Beats:` under `## SNN — Title`), its pins
+   (`timing.json` → `SNN.beats`), the words (`audio/SNN.json`), `style.json`, the library
+   (`studio/library/*.json`) and the episode's `elements/`.
+2. Write `scenes/SNN.json` (format below).
+3. `uv run studio-check <episode> SNN` — fix every line it prints; it exits 0 when clean.
+4. `uv run studio-check <episode> SNN --stills` — one still per beat per format in
+   `media/studio/stills/`. **Look at every still** (Read the PNGs). Fix and repeat.
+5. Commit the scene together with the beats it implements: `SNN: <what>`.
+
+## The document
+
+```json
+{
+ "id": "S07",
+ "formats": ["horizontal", "vertical"],
+ "duration": null,
+ "elements": [
+  {"id": "home", "use": "router", "props": {"color": "network", "x": 0, "y": 0}, "note": ""}
+ ],
+ "tracks": [
+  {"target": "home", "keys": [
+   {"at": {"beat": 2}, "x": -3, "y": 0, "opacity": 0},
+   {"at": {"beat": 2, "offset": 0.4}, "opacity": 1, "ease": "smooth",
+    "vertical": {"x": 0, "y": 1.5, "scale": 0.7}}
+  ]}
+ ],
+ "actions": [
+  {"at": {"phrase": "the router", "after_beat": 3}, "do": "indicate", "target": "home", "run_time": 0.6}
+ ],
+ "camera": {"keys": []},
+ "audio": [{"file": "sounds/click.wav", "at": {"word": 3}, "gain": -6}],
+ "captions": {"horizontal": "line", "vertical": "karaoke"},
+ "note": ""
+}
+```
+
+- Units are Manim's: origin at the centre, y up, the frame is 8 high; 16:9 is 14.222 wide,
+  9:16 is 4.5 wide. Keep clear of the caption line at the bottom of 16:9 (y < −3.0) and, in
+  9:16, of the title area (y > 2.67) and the caption area (y < −2.13). `studio-check` tells you.
+- JSON is written with `indent=1`, keys in schema order, `ensure_ascii=False`. The app
+  rewrites files in that form; write them the same way so diffs stay small.
+- **Anchors** (`at`): `{"seconds": 1.2}`, `{"word": 14}` (index into the scene's words),
+  `{"beat": 3, "edge": "start"|"end", "offset": 0.2}`, `{"phrase": "...", "after_beat": 2}`;
+  all take `offset`. Prefer beats, phrases and words over seconds: they survive regenerated
+  audio. A phrase is matched word by word, case and punctuation ignored.
+- **Tracks** animate `x, y, scale, rotation, opacity, fill, stroke, stroke_width` and any
+  numeric prop. The `ease` on a key shapes the segment arriving at it (`linear`, `smooth`,
+  `in`, `out`, `there_and_back`). An element appears at its first key (or its first
+  `create`/`write`/`fade_in`/`grow`); with neither it is on screen from the start. Tracks
+  may target a part: `"target": "home.body"`.
+- **9:16**: put `"vertical"` in `formats` and give keys a `vertical` object with the values
+  that differ. Nothing else differs between formats.
+- **Actions**: `create`, `write`, `fade_in`, `fade_out`, `grow`, `indicate`, `transform`
+  (`into`: another element), `move_along` (`path`: a path/line element), `counter` (`from`,
+  `to`, `decimals`, `suffix`, on a `text`/`mono` element). `run_time` in seconds or `"beat"`
+  (until the end of the anchoring beat). An action may not overrun its beat.
+- **Camera**: keys with `x`, `y`, `zoom`.
+- **Notes**: `note` on the scene, an element or a key, and on beats in `timing.json`, are
+  the author's requests to you. Apply them, then clear them.
+
+## Elements: primitives or a new element?
+
+Primitives: `rect` (width, height, corner, fill, fill_opacity, stroke, stroke_width),
+`circle` (radius, …), `dot` (radius, fill), `line` / `arrow` (start, end, stroke,
+stroke_width, dashed / tip), `polygon` (points, fill, stroke), `path` (points, closed,
+dashed, smooth, stroke), `text` / `mono` (text, size, fill, weight), `image` / `svg` (file
+in `assets/`, height), `group` (children).
+
+Use a library element (`router`, `browser`, `packet`, `cursor`, `computer`, `server`) or one
+in the episode's `elements/` when the thing exists. When a thing appears in more than one
+scene, or has parts that move on their own, make it an element in `elements/<id>.json`:
+
+```json
+{"id": "router",
+ "params": {"color": {"type": "color", "default": "network"}, "lights": {"type": "int", "default": 3}},
+ "children": [
+  {"id": "body", "use": "rect", "props": {"width": 1.3, "height": 0.4, "corner": 0.08, "stroke": "$color"}},
+  {"id": "light", "use": "dot", "repeat": "$lights", "spread": {"x": [-0.3, 0.3]}, "props": {"radius": 0.04, "fill": "$color"}}
+ ]}
+```
+
+`$name` substitutes a parameter; `repeat` + `spread` lay out copies evenly. Nothing more:
+anything else is a new primitive (ask the author).
+
+## The visual language
+
+Colours are names from `style.json` (`colors`, plus `text` and `background`), never hex in
+a scene. Sizes: `sizes.label` for labels, standard durations in `durations` (`fade`, `move`,
+`zoom`). One idea per beat; the first beat must be readable by the first word.
+
+## Beats and pins
+
+Beats live in `animations.md` as a numbered list under `- Beats:` (two-space indent,
+continuation lines five spaces). Pins live in `timing.json`:
+`{"SNN": {"beats": {"1": {"from": 0, "to": 3, "text": "<the words joined by spaces>", "note": ""}}, "note": ""}}`,
+`from`/`to` inclusive word indexes into `audio/SNN.json`. When beats are added, removed or
+reordered, renumber the pins with them. A pin whose words no longer match is stale: the
+scene will not render until it is re-pinned.

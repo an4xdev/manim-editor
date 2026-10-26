@@ -39,7 +39,7 @@ from studio.elements import ElementEditor
 from studio.model import PRIMITIVES
 from studio.preview import PreviewPanel, PreviewRenderer
 from studio.properties import PropertiesPanel
-from studio.render import QUALITIES
+from studio.render import QUALITIES, python_exe
 from studio.session import Session
 from studio.timeline import BeatPanel, Player, TimelineView, WaveformView
 
@@ -639,7 +639,7 @@ class MainWindow(QMainWindow):
         )
         self.procs.append(proc)
         self.dock_log.raise_()
-        proc.start(sys.executable, argv)
+        proc.start(python_exe(), argv)
         return proc
 
     def regenerate_audio(self) -> None:
