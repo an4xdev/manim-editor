@@ -1,0 +1,300 @@
+{
+ "id": "S01",
+ "formats": [
+  "horizontal",
+  "vertical"
+ ],
+ "duration": null,
+ "elements": [
+  {
+   "id": "window",
+   "use": "browser",
+   "props": {
+    "label": "Open page"
+   },
+   "note": ""
+  },
+  {
+   "id": "pointer",
+   "use": "cursor",
+   "props": {}
+  },
+  {
+   "id": "timer",
+   "use": "mono",
+   "props": {
+    "text": "0.0 s",
+    "size": 40,
+    "fill": "network"
+   }
+  },
+  {
+   "id": "route",
+   "use": "path",
+   "props": {
+    "points": [
+     [
+      0.2,
+      0.0
+     ],
+     [
+      2.5,
+      0.0
+     ],
+     [
+      3.5,
+      -1.2
+     ],
+     [
+      6.6,
+      -1.2
+     ]
+    ],
+    "dashed": true,
+    "stroke": "network"
+   }
+  },
+  {
+   "id": "title",
+   "use": "text",
+   "props": {
+    "text": "Routing",
+    "size": 44,
+    "weight": "bold",
+    "y": 3.1
+   }
+  }
+ ],
+ "tracks": [
+  {
+   "target": "window",
+   "keys": [
+    {
+     "at": {
+      "seconds": 0
+     },
+     "x": -2.2,
+     "y": 0.0,
+     "opacity": 0,
+     "vertical": {
+      "x": 0,
+      "y": 1.3,
+      "scale": 0.8
+     }
+    },
+    {
+     "at": {
+      "seconds": 0.25
+     },
+     "opacity": 1,
+     "ease": "smooth"
+    },
+    {
+     "at": {
+      "beat": 3
+     },
+     "opacity": 1
+    },
+    {
+     "at": {
+      "beat": 3,
+      "offset": 0.6
+     },
+     "opacity": 0.4,
+     "ease": "smooth"
+    }
+   ]
+  },
+  {
+   "target": "pointer",
+   "keys": [
+    {
+     "at": {
+      "seconds": 0
+     },
+     "x": 1.2,
+     "y": -2.2,
+     "opacity": 0,
+     "vertical": {
+      "x": 1.5,
+      "y": -0.8
+     }
+    },
+    {
+     "at": {
+      "seconds": 0.25
+     },
+     "opacity": 1,
+     "ease": "smooth"
+    },
+    {
+     "at": {
+      "word": 1
+     },
+     "x": -1.9,
+     "y": -0.35,
+     "ease": "smooth",
+     "vertical": {
+      "x": 0.1,
+      "y": 1.1
+     }
+    },
+    {
+     "at": {
+      "beat": 3
+     },
+     "opacity": 1
+    },
+    {
+     "at": {
+      "beat": 3,
+      "offset": 0.4
+     },
+     "opacity": 0,
+     "ease": "smooth"
+    }
+   ]
+  },
+  {
+   "target": "timer",
+   "keys": [
+    {
+     "at": {
+      "beat": 2
+     },
+     "x": 2.6,
+     "y": 0.0,
+     "vertical": {
+      "x": 0,
+      "y": -0.9
+     }
+    }
+   ]
+  },
+  {
+   "target": "window.button",
+   "keys": [
+    {
+     "at": {
+      "word": 1
+     },
+     "scale": 1
+    },
+    {
+     "at": {
+      "word": 1,
+      "offset": 0.1
+     },
+     "scale": 0.9,
+     "ease": "smooth"
+    },
+    {
+     "at": {
+      "word": 1,
+      "offset": 0.25
+     },
+     "scale": 1,
+     "ease": "smooth"
+    }
+   ]
+  },
+  {
+   "target": "route",
+   "keys": [
+    {
+     "at": {
+      "beat": 3,
+      "offset": 0.3
+     },
+     "x": 0,
+     "y": 0,
+     "vertical": {
+      "x": -1.0,
+      "y": -1.5,
+      "scale": 0.3
+     }
+    }
+   ]
+  },
+  {
+   "target": "title",
+   "keys": [
+    {
+     "at": {
+      "phrase": "journey"
+     },
+     "y": 3.1,
+     "vertical": {
+      "opacity": 0
+     }
+    }
+   ]
+  }
+ ],
+ "actions": [
+  {
+   "at": {
+    "beat": 2
+   },
+   "do": "fade_in",
+   "target": "timer",
+   "run_time": 0.4
+  },
+  {
+   "at": {
+    "phrase": "a second",
+    "after_beat": 2
+   },
+   "do": "counter",
+   "target": "timer",
+   "run_time": 1.2,
+   "from": 0,
+   "to": 0.2,
+   "decimals": 1,
+   "suffix": " s"
+  },
+  {
+   "at": {
+    "beat": 3,
+    "offset": 0.3
+   },
+   "do": "create",
+   "target": "route",
+   "run_time": 1.5
+  },
+  {
+   "at": {
+    "phrase": "journey"
+   },
+   "do": "write",
+   "target": "title",
+   "run_time": 1.0
+  },
+  {
+   "at": {
+    "phrase": "network"
+   },
+   "do": "indicate",
+   "target": "route",
+   "run_time": 0.6
+  }
+ ],
+ "camera": {
+  "keys": []
+ },
+ "audio": [
+  {
+   "at": {
+    "word": 1,
+    "offset": 0.1
+   },
+   "file": "sounds/click.wav",
+   "gain": -6
+  }
+ ],
+ "captions": {
+  "horizontal": "line",
+  "vertical": "karaoke"
+ },
+ "note": ""
+}

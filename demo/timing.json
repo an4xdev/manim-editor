@@ -1,0 +1,42 @@
+{
+ "S01": {
+  "beats": {
+   "1": {
+    "from": 0,
+    "to": 3,
+    "text": "You click a button.",
+    "note": ""
+   },
+   "2": {
+    "from": 4,
+    "to": 13,
+    "text": "A fraction of a second later, a new page appears.",
+    "note": ""
+   },
+   "3": {
+    "from": 14,
+    "to": 24,
+    "text": "What happens in between is a small journey across the network.",
+    "note": ""
+   }
+  },
+  "note": ""
+ },
+ "S02": {
+  "beats": {
+   "1": {
+    "from": 0,
+    "to": 10,
+    "text": "Your request leaves the computer and reaches the router at home.",
+    "note": ""
+   },
+   "2": {
+    "from": 11,
+    "to": 24,
+    "text": "The router passes it on, hop by hop, until it arrives at the server.",
+    "note": ""
+   }
+  },
+  "note": ""
+ }
+}

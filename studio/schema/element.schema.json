@@ -1,0 +1,32 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "element.schema.json",
+ "title": "Studio element (library or episode)",
+ "type": "object",
+ "required": ["id", "children"],
+ "additionalProperties": false,
+ "properties": {
+  "id": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"},
+  "description": {"type": "string"},
+  "params": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": ["type"],
+    "additionalProperties": false,
+    "properties": {
+     "type": {"enum": ["color", "int", "number", "string", "bool"]},
+     "default": {}
+    }
+   }
+  },
+  "children": {"type": "array", "items": {"$ref": "scene.schema.json#/$defs/instance"}},
+  "note": {"type": "string"}
+ },
+ "$defs": {
+  "primitives": {
+   "description": "Fixed prop list per primitive; numbers default as listed in model.PRIMITIVES",
+   "enum": ["rect", "circle", "dot", "line", "arrow", "polygon", "path", "text", "mono", "image", "svg", "group"]
+  }
+ }
+}

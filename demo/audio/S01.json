@@ -1,0 +1,156 @@
+{
+ "text": "You click a button. A fraction of a second later, a new page appears. What happens in between is a small journey across the network.",
+ "duration": 13.2,
+ "words": [
+  {
+   "word": "You",
+   "start": 0.3,
+   "end": 0.63,
+   "paragraph": 0
+  },
+  {
+   "word": "click",
+   "start": 0.69,
+   "end": 1.06,
+   "paragraph": 0
+  },
+  {
+   "word": "a",
+   "start": 1.12,
+   "end": 1.41,
+   "paragraph": 0
+  },
+  {
+   "word": "button.",
+   "start": 1.47,
+   "end": 1.87,
+   "paragraph": 0
+  },
+  {
+   "word": "A",
+   "start": 2.12,
+   "end": 2.41,
+   "paragraph": 0
+  },
+  {
+   "word": "fraction",
+   "start": 2.47,
+   "end": 3.08,
+   "paragraph": 0
+  },
+  {
+   "word": "of",
+   "start": 3.14,
+   "end": 3.45,
+   "paragraph": 0
+  },
+  {
+   "word": "a",
+   "start": 3.51,
+   "end": 3.8,
+   "paragraph": 0
+  },
+  {
+   "word": "second",
+   "start": 3.86,
+   "end": 4.36,
+   "paragraph": 0
+  },
+  {
+   "word": "later,",
+   "start": 4.42,
+   "end": 4.84,
+   "paragraph": 0
+  },
+  {
+   "word": "a",
+   "start": 5.09,
+   "end": 5.38,
+   "paragraph": 0
+  },
+  {
+   "word": "new",
+   "start": 5.44,
+   "end": 5.79,
+   "paragraph": 0
+  },
+  {
+   "word": "page",
+   "start": 5.85,
+   "end": 6.28,
+   "paragraph": 0
+  },
+  {
+   "word": "appears.",
+   "start": 6.34,
+   "end": 6.9,
+   "paragraph": 0
+  },
+  {
+   "word": "What",
+   "start": 7.75,
+   "end": 8.1,
+   "paragraph": 1
+  },
+  {
+   "word": "happens",
+   "start": 8.16,
+   "end": 8.75,
+   "paragraph": 1
+  },
+  {
+   "word": "in",
+   "start": 8.81,
+   "end": 9.11,
+   "paragraph": 1
+  },
+  {
+   "word": "between",
+   "start": 9.17,
+   "end": 9.76,
+   "paragraph": 1
+  },
+  {
+   "word": "is",
+   "start": 9.82,
+   "end": 10.15,
+   "paragraph": 1
+  },
+  {
+   "word": "a",
+   "start": 10.21,
+   "end": 10.5,
+   "paragraph": 1
+  },
+  {
+   "word": "small",
+   "start": 10.56,
+   "end": 11.02,
+   "paragraph": 1
+  },
+  {
+   "word": "journey",
+   "start": 11.08,
+   "end": 11.43,
+   "paragraph": 1
+  },
+  {
+   "word": "across",
+   "start": 11.49,
+   "end": 12.01,
+   "paragraph": 1
+  },
+  {
+   "word": "the",
+   "start": 12.07,
+   "end": 12.33,
+   "paragraph": 1
+  },
+  {
+   "word": "network.",
+   "start": 12.39,
+   "end": 12.95,
+   "paragraph": 1
+  }
+ ]
+}

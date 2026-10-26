@@ -1,0 +1,156 @@
+{
+ "text": "Your request leaves the computer and reaches the router at home. The router passes it on, hop by hop, until it arrives at the server.",
+ "duration": 13.13,
+ "words": [
+  {
+   "word": "Your",
+   "start": 0.3,
+   "end": 0.72,
+   "paragraph": 0
+  },
+  {
+   "word": "request",
+   "start": 0.78,
+   "end": 1.37,
+   "paragraph": 0
+  },
+  {
+   "word": "leaves",
+   "start": 1.43,
+   "end": 1.92,
+   "paragraph": 0
+  },
+  {
+   "word": "the",
+   "start": 1.98,
+   "end": 2.25,
+   "paragraph": 0
+  },
+  {
+   "word": "computer",
+   "start": 2.31,
+   "end": 2.88,
+   "paragraph": 0
+  },
+  {
+   "word": "and",
+   "start": 2.94,
+   "end": 3.31,
+   "paragraph": 0
+  },
+  {
+   "word": "reaches",
+   "start": 3.37,
+   "end": 3.89,
+   "paragraph": 0
+  },
+  {
+   "word": "the",
+   "start": 3.95,
+   "end": 4.21,
+   "paragraph": 0
+  },
+  {
+   "word": "router",
+   "start": 4.27,
+   "end": 4.71,
+   "paragraph": 0
+  },
+  {
+   "word": "at",
+   "start": 4.77,
+   "end": 5.07,
+   "paragraph": 0
+  },
+  {
+   "word": "home.",
+   "start": 5.13,
+   "end": 5.56,
+   "paragraph": 0
+  },
+  {
+   "word": "The",
+   "start": 6.41,
+   "end": 6.68,
+   "paragraph": 1
+  },
+  {
+   "word": "router",
+   "start": 6.74,
+   "end": 7.18,
+   "paragraph": 1
+  },
+  {
+   "word": "passes",
+   "start": 7.24,
+   "end": 7.72,
+   "paragraph": 1
+  },
+  {
+   "word": "it",
+   "start": 7.78,
+   "end": 8.04,
+   "paragraph": 1
+  },
+  {
+   "word": "on,",
+   "start": 8.1,
+   "end": 8.46,
+   "paragraph": 1
+  },
+  {
+   "word": "hop",
+   "start": 8.71,
+   "end": 9.13,
+   "paragraph": 1
+  },
+  {
+   "word": "by",
+   "start": 9.19,
+   "end": 9.54,
+   "paragraph": 1
+  },
+  {
+   "word": "hop,",
+   "start": 9.6,
+   "end": 10.0,
+   "paragraph": 1
+  },
+  {
+   "word": "until",
+   "start": 10.25,
+   "end": 10.74,
+   "paragraph": 1
+  },
+  {
+   "word": "it",
+   "start": 10.8,
+   "end": 11.06,
+   "paragraph": 1
+  },
+  {
+   "word": "arrives",
+   "start": 11.12,
+   "end": 11.67,
+   "paragraph": 1
+  },
+  {
+   "word": "at",
+   "start": 11.73,
+   "end": 12.03,
+   "paragraph": 1
+  },
+  {
+   "word": "the",
+   "start": 12.09,
+   "end": 12.35,
+   "paragraph": 1
+  },
+  {
+   "word": "server.",
+   "start": 12.41,
+   "end": 12.88,
+   "paragraph": 1
+  }
+ ]
+}

@@ -1,0 +1,18 @@
+{
+ "id": "browser",
+ "description": "A browser window with a title bar, three dots and a button.",
+ "params": {
+  "color": {"type": "color", "default": "text"},
+  "width": {"type": "number", "default": 4.0},
+  "height": {"type": "number", "default": 2.6},
+  "label": {"type": "string", "default": "Click me"}
+ },
+ "children": [
+  {"id": "frame", "use": "rect", "props": {"width": "$width", "height": "$height", "corner": 0.12, "stroke": "$color", "fill": "panel"}},
+  {"id": "bar", "use": "line", "props": {"start": [-2.0, 0.95], "end": [2.0, 0.95], "stroke": "$color", "stroke_width": 2}},
+  {"id": "dot", "use": "dot", "props": {"radius": 0.05, "fill": "$color", "y": 1.1}, "repeat": 3, "spread": {"x": [-1.8, -1.5]}},
+  {"id": "button", "use": "rect", "props": {"width": 1.6, "height": 0.5, "corner": 0.1, "stroke": "network", "fill": "panel", "y": -0.2}},
+  {"id": "label", "use": "text", "props": {"text": "$label", "size": 22, "y": -0.2}}
+ ],
+ "note": ""
+}

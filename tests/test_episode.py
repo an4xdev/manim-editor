@@ -1,0 +1,120 @@
+import json
+
+import pytest
+
+from studio.episode import (
+    ConflictError,
+    Episode,
+    beats_version,
+    normalize,
+    parse_beats,
+    parse_lector,
+    parse_targets,
+    parse_titles,
+    pin_is_stale,
+    renumber_pins,
+    set_beats,
+)
+
+LECTOR = """# Ep
+
+| Scene | Target |
+|---|---|
+| S01 | 12 s |
+
+## S01 — A click
+
+You click.
+
+A page appears.
+
+## S02 — Two
+Second.
+"""
+
+ANIM = """# Animations
+
+## S01 — A click
+
+Intro text stays.
+- Beats:
+  1. First beat.
+     continued here.
+  2. Second beat.
+- On-screen text: none.
+
+## S02 — Two
+
+- Beats:
+  1. Only.
+
+---
+Footer.
+"""
+
+
+def test_lector_sections_titles_targets():
+    assert parse_lector(LECTOR) == {"S01": "You click.\n\nA page appears.", "S02": "Second."}
+    assert parse_titles(LECTOR) == {"S01": "A click", "S02": "Two"}
+    assert parse_targets(LECTOR) == {"S01": 12}
+    assert normalize(" a \n b  c ") == "a b c"
+
+
+def test_beats_parse_and_round_trip():
+    beats = parse_beats(ANIM)
+    assert beats == {"S01": ["First beat.\ncontinued here.", "Second beat."], "S02": ["Only."]}
+    assert set_beats(ANIM, "S01", beats["S01"]) == ANIM
+    assert set_beats(ANIM, "S02", beats["S02"]) == ANIM
+
+
+def test_set_beats_touches_only_the_list():
+    out = set_beats(ANIM, "S01", ["New one.", "Two\nlines.", "Three."])
+    assert "  1. New one.\n  2. Two\n     lines.\n  3. Three.\n- On-screen text: none." in out
+    assert "Intro text stays." in out and out.endswith("Footer.\n")
+    assert parse_beats(out)["S02"] == ["Only."]
+    with pytest.raises(ValueError):
+        set_beats(ANIM, "S01", ["ok", " "])
+
+
+def test_set_beats_adds_missing_list():
+    text = "## S03 — New\n\nSomething.\n\n## S04 — X\n"
+    out = set_beats(text, "S03", ["A."])
+    assert parse_beats(out)["S03"] == ["A."]
+
+
+def test_pins_stale_and_renumber():
+    w = [
+        {"word": x, "start": 0, "end": 0, "paragraph": 0} for x in ["You", "click", "a", "button."]
+    ]
+    assert not pin_is_stale({"from": 0, "to": 1, "text": "You click"}, w)
+    assert pin_is_stale({"from": 0, "to": 1, "text": "You clicked"}, w)
+    assert pin_is_stale({"from": 2, "to": 9, "text": "a button."}, w)
+    assert not pin_is_stale({"from": None, "to": None, "text": ""}, w)
+    pins = {"1": {"from": 0, "to": 1, "text": "a"}, "2": {"from": 2, "to": 3, "text": "b"}}
+    out = renumber_pins(pins, [2, None, 1])
+    assert out["1"]["text"] == "b" and out["2"]["from"] is None and out["3"]["text"] == "a"
+
+
+def test_episode_save_beats_conflict(demo):
+    ep = Episode(demo)
+    beats = ep.beats("S01")
+    version = beats_version(beats)
+    ep.save_beats("S01", beats + ["Added beat."], version)
+    assert Episode(demo).beats("S01")[-1] == "Added beat."
+    with pytest.raises(ConflictError):
+        ep.save_beats("S01", beats, version)
+
+
+def test_demo_episode(demo):
+    ep = Episode(demo)
+    assert ep.scenes() == ["S01", "S02"]
+    assert not ep.audio_stale("S01")
+    assert ep.stale_pins("S01") == []
+    timing = json.loads((demo / "timing.json").read_text())
+    timing["S01"]["beats"]["1"]["text"] = "something else"
+    (demo / "timing.json").write_text(json.dumps(timing))
+    assert ep.stale_pins("S01") == [1]
+    (demo / "lector.md").write_text(
+        (demo / "lector.md").read_text().replace("You click", "We click")
+    )
+    assert ep.audio_stale("S01")

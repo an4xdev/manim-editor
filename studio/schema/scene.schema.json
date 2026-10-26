@@ -1,0 +1,134 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "scene.schema.json",
+ "title": "Studio scene document",
+ "type": "object",
+ "required": ["id", "elements"],
+ "additionalProperties": false,
+ "properties": {
+  "id": {"type": "string", "pattern": "^S\\d\\d$"},
+  "formats": {"type": "array", "items": {"enum": ["horizontal", "vertical"]}, "uniqueItems": true},
+  "duration": {"type": ["number", "null"], "minimum": 0},
+  "elements": {"type": "array", "items": {"$ref": "#/$defs/instance"}},
+  "tracks": {"type": "array", "items": {"$ref": "#/$defs/track"}},
+  "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}},
+  "camera": {
+   "type": "object", "additionalProperties": false,
+   "properties": {"keys": {"type": "array", "items": {"$ref": "#/$defs/camera_key"}}}
+  },
+  "audio": {"type": "array", "items": {"$ref": "#/$defs/clip"}},
+  "captions": {
+   "type": "object", "additionalProperties": false,
+   "properties": {
+    "horizontal": {"enum": ["line", "none"]},
+    "vertical": {"enum": ["karaoke", "none"]}
+   }
+  },
+  "note": {"type": "string"}
+ },
+ "$defs": {
+  "anchor": {
+   "type": "object",
+   "oneOf": [
+    {"required": ["seconds"], "additionalProperties": false,
+     "properties": {"seconds": {"type": "number", "minimum": 0}}},
+    {"required": ["word"], "additionalProperties": false,
+     "properties": {"word": {"type": "integer", "minimum": 0}, "offset": {"type": "number"}}},
+    {"required": ["beat"], "additionalProperties": false,
+     "properties": {"beat": {"type": "integer", "minimum": 1}, "edge": {"enum": ["start", "end"]},
+                    "offset": {"type": "number"}}},
+    {"required": ["phrase"], "additionalProperties": false,
+     "properties": {"phrase": {"type": "string", "minLength": 1}, "after_beat": {"type": "integer", "minimum": 1},
+                    "offset": {"type": "number"}}}
+   ]
+  },
+  "instance": {
+   "type": "object",
+   "required": ["id", "use"],
+   "additionalProperties": false,
+   "properties": {
+    "id": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"},
+    "use": {"type": "string"},
+    "props": {"type": "object"},
+    "children": {"type": "array", "items": {"$ref": "#/$defs/instance"}},
+    "repeat": {"type": ["integer", "string"]},
+    "spread": {"type": "object"},
+    "note": {"type": "string"}
+   }
+  },
+  "values": {
+   "type": "object",
+   "properties": {
+    "x": {"type": "number"}, "y": {"type": "number"}, "scale": {"type": "number"},
+    "rotation": {"type": "number"}, "opacity": {"type": "number", "minimum": 0, "maximum": 1},
+    "fill": {"type": "string"}, "stroke": {"type": "string"}, "stroke_width": {"type": "number"}
+   }
+  },
+  "key": {
+   "type": "object",
+   "required": ["at"],
+   "properties": {
+    "at": {"$ref": "#/$defs/anchor"},
+    "x": {"type": "number"}, "y": {"type": "number"}, "scale": {"type": "number"},
+    "rotation": {"type": "number"}, "opacity": {"type": "number", "minimum": 0, "maximum": 1},
+    "fill": {"type": "string"}, "stroke": {"type": "string"}, "stroke_width": {"type": "number"},
+    "ease": {"enum": ["linear", "smooth", "in", "out", "there_and_back"]},
+    "horizontal": {"$ref": "#/$defs/values"},
+    "vertical": {"$ref": "#/$defs/values"},
+    "note": {"type": "string"}
+   },
+   "additionalProperties": {"type": "number"}
+  },
+  "track": {
+   "type": "object",
+   "required": ["target", "keys"],
+   "additionalProperties": false,
+   "properties": {
+    "target": {"type": "string"},
+    "keys": {"type": "array", "items": {"$ref": "#/$defs/key"}}
+   }
+  },
+  "action": {
+   "type": "object",
+   "required": ["at", "do", "target"],
+   "additionalProperties": false,
+   "properties": {
+    "at": {"$ref": "#/$defs/anchor"},
+    "do": {"enum": ["create", "write", "fade_in", "fade_out", "grow", "indicate", "transform", "move_along", "counter"]},
+    "target": {"type": "string"},
+    "run_time": {"oneOf": [{"type": "number", "exclusiveMinimum": 0}, {"const": "beat"}]},
+    "into": {"type": "string"},
+    "path": {"type": "string"},
+    "from": {"type": "number"},
+    "to": {"type": "number"},
+    "decimals": {"type": "integer", "minimum": 0},
+    "suffix": {"type": "string"},
+    "note": {"type": "string"}
+   }
+  },
+  "camera_key": {
+   "type": "object",
+   "required": ["at"],
+   "additionalProperties": false,
+   "properties": {
+    "at": {"$ref": "#/$defs/anchor"},
+    "x": {"type": "number"}, "y": {"type": "number"}, "zoom": {"type": "number", "exclusiveMinimum": 0},
+    "ease": {"enum": ["linear", "smooth", "in", "out", "there_and_back"]},
+    "horizontal": {"type": "object"},
+    "vertical": {"type": "object"},
+    "note": {"type": "string"}
+   }
+  },
+  "clip": {
+   "type": "object",
+   "required": ["file", "at"],
+   "additionalProperties": false,
+   "properties": {
+    "file": {"type": "string"},
+    "at": {"$ref": "#/$defs/anchor"},
+    "gain": {"type": "number"},
+    "note": {"type": "string"}
+   }
+  }
+ }
+}

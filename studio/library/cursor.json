@@ -1,0 +1,9 @@
+{
+ "id": "cursor",
+ "description": "A mouse pointer, tip at the element's origin.",
+ "params": {"color": {"type": "color", "default": "text"}},
+ "children": [
+  {"id": "arrow", "use": "polygon", "props": {"points": [[0.0, 0.0], [0.0, -0.42], [0.1, -0.32], [0.18, -0.48], [0.24, -0.45], [0.16, -0.3], [0.3, -0.3]], "fill": "$color", "stroke": "background", "stroke_width": 2}}
+ ],
+ "note": ""
+}

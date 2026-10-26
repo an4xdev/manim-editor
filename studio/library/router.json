@@ -1,0 +1,12 @@
+{
+ "id": "router",
+ "description": "A home router: a rounded box with status lights and two antennas.",
+ "params": {"color": {"type": "color", "default": "network"}, "lights": {"type": "int", "default": 3}},
+ "children": [
+  {"id": "body", "use": "rect", "props": {"width": 1.3, "height": 0.4, "corner": 0.08, "stroke": "$color", "fill": "panel"}},
+  {"id": "light", "use": "dot", "props": {"radius": 0.04, "fill": "$color", "y": 0.0}, "repeat": "$lights", "spread": {"x": [-0.3, 0.3]}},
+  {"id": "antenna_l", "use": "line", "props": {"start": [-0.45, 0.2], "end": [-0.55, 0.6], "stroke": "$color"}},
+  {"id": "antenna_r", "use": "line", "props": {"start": [0.45, 0.2], "end": [0.55, 0.6], "stroke": "$color"}}
+ ],
+ "note": ""
+}

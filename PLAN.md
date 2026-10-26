@@ -5,7 +5,8 @@ this plan came from (an explainer YouTube channel animated with hand-written Man
 available to you: no code, no episodes. Everything you need from it is described here: the
 episode file formats, the voice-over, beat pinning, rendering and export. Where this plan
 gives a format, a regex or a constant, use it exactly, so episodes stay portable between
-the two projects. Build phase by phase and stop after each one for the author to try it.
+the two projects. Build phase by phase; each phase ends with green tests and CI, a commit
+and a push to `master`.
 
 ## Goal
 
@@ -44,7 +45,10 @@ Decisions already made by the author (do not reopen them):
 
 Stack: **PySide6** (Qt Widgets, `QGraphicsView` canvas, `QMediaPlayer` + `QAudioOutput`
 for playback, `QFileSystemWatcher`, `QUndoStack`, `QProcess` for background renders),
-`manim`, `kokoro`, `soundfile`, `numpy`, `jsonschema`. ffmpeg and ffprobe on `PATH`.
+**pyqtgraph** (voice waveform in the timeline), **qtawesome** (icons), `manim`,
+`soundfile`, `numpy`, `jsonschema`. Kokoro is the optional extra `[tts]` (torch is heavy;
+CI never installs it). ffmpeg and ffprobe on `PATH`; Manim needs cairo and pango.
+Dev: `pytest`, `pytest-qt`, `ruff`, `mypy`; build: `pyinstaller`.
 Nothing else without asking.
 
 ## Repository layout
@@ -68,13 +72,17 @@ studio/                       repository root
 │   ├── check.py              `studio-check <episode> [S01 ...] [--stills]`: validation for Claude
 │   ├── app.py                `studio <episode>`: the desktop app
 │   ├── canvas.py             Qt drawing of state_at(); selection, drag, handles
+│   ├── theme.py              colour tokens, QSS, icons (see *Look and feel*)
+│   ├── subtitles.py          group_words, .srt, chapters, karaoke marks (shared by render and shorts)
 │   ├── timeline.py           words, beats, keyframes, audio clips, playhead
 │   ├── preview.py            background -ql render, cache, synced playback
 │   ├── schema/scene.schema.json, element.schema.json
 │   └── library/              built-in elements (JSON), one file each
 ├── demo/                     a small episode used by every phase (phase 1)
 ├── .claude/skills/studio-scene/SKILL.md
-└── test_studio.py            one small test file, plain asserts
+├── .github/workflows/        ci.yml (lint, types, tests, demo render), release.yml (tag v*)
+├── studio.spec               PyInstaller spec for the desktop build
+└── tests/                    pytest: logic tests, pytest-qt smoke tests, `render`-marked tests
 ```
 
 Episodes live wherever the author keeps them; every command takes the episode folder as
@@ -105,9 +113,13 @@ Free text, plus one section per scene. A section starts with a level-2 heading
 `## SNN — Title` (an em dash) and runs to the next `## ` or the end of the file.
 
 ```python
-sections = re.findall(r"^## (S\d\d) .*?\n(.*?)(?=^## |\Z)", text, flags=re.S | re.M)   # {id: body.strip()}
-titles = re.findall(r"^## (S\d\d) — (.+)$", text, flags=re.M)                          # chapter titles
-targets = re.findall(r"^\| (S\d\d) \| (\d+) s \|", text, flags=re.M)                   # optional table: target seconds
+sections = re.findall(
+    r"^## (S\d\d) .*?\n(.*?)(?=^## |\Z)", text, flags=re.S | re.M
+)  # {id: body.strip()}
+titles = re.findall(r"^## (S\d\d) — (.+)$", text, flags=re.M)  # chapter titles
+targets = re.findall(
+    r"^\| (S\d\d) \| (\d+) s \|", text, flags=re.M
+)  # optional table: target seconds
 ```
 
 Paragraphs are separated by a blank line; a paragraph break is a pause in the voice-over.
@@ -358,6 +370,29 @@ its animations and the timing are unchanged.
 - **Export menu**: runs `render.py` / `shorts.py` / `build.py` with the chosen format and
   quality, shows their output.
 
+## Look and feel
+
+One dark theme, built in `theme.py` from a single dict of tokens and applied as a QSS
+stylesheet plus a matching `QPalette`:
+
+| token | value | use |
+|---|---|---|
+| `bg` | `#0E1116` | window, canvas surround |
+| `panel` | `#151A21` | docks, timeline rows |
+| `panel_alt` | `#1B222B` | headers, hovered rows |
+| `border` | `#262E39` | 1 px separators |
+| `text` | `#E6E6E6` | text |
+| `muted` | `#8B95A3` | secondary text, unspoken words |
+| `accent` | `#3DD68C` | selection, playhead, primary buttons |
+| `warn` | `#F2B84B` | stale audio / stale pin marks |
+| `error` | `#F25F5C` | conflict banner, errors |
+
+UI font Inter → Noto Sans → system sans, 10 pt; mono for times and ids. 6 px corner radii,
+flat buttons with `mdi6` icons from qtawesome, panels as `QDockWidget`s the author can
+rearrange (layout remembered with `QSettings`). Beats are coloured from a fixed 6-colour
+cycle so neighbours differ. The canvas surround is `bg`, the frame itself uses the episode's
+`style.json` background, so what is seen is what Manim draws.
+
 ## Sound
 
 - Voice-over: `tts.py`, one wav per scene.
@@ -442,10 +477,27 @@ least 25 characters long. A cue runs from its first word's `start` to its last w
 - What is left to do in a scene is the diff of its beats, pins and narration since the
   commit that last touched `scenes/SNN.json`; change only what that diff calls for.
 
+## Tests and CI/CD
+
+- `tests/`, pytest, plain asserts: parsing round-trips, interpolation, overrides, anchors,
+  stale pins, template substitution, cache keys, cue grouping, `.srt`, karaoke marks, crop
+  framing, `tts.py` with a fake Kokoro pipeline.
+- GUI smoke tests with `pytest-qt` under `QT_QPA_PLATFORM=offscreen`: open the demo, select a
+  scene, move an element on the canvas → a key is written, undo restores the file, beat
+  edits rewrite `animations.md` and renumber pins.
+- `-m render` tests (excluded by default): `JsonScene` renders the demo at `-ql` in both
+  formats; `studio-check demo` passes.
+- The demo's audio (`demo/audio/*.wav` and `*.json`) is committed, so nothing needs Kokoro.
+- `.github/workflows/ci.yml` on every push and PR to `master`: ruff (lint + format check),
+  mypy, pytest, then the render tests; the demo film is uploaded as an artifact.
+- `.github/workflows/release.yml` on a `v*` tag: PyInstaller build of `studio` for Linux
+  and Windows, zipped and attached to a GitHub Release. Manim, ffmpeg and the Python
+  environment for background renders are taken from the machine (`PATH`).
+
 ## Phases
 
-Each phase ends with something the author can run, `test_studio.py` passing, `PIPELINE.md`
-and the skill updated for what changed, and a commit. Stop after each phase.
+Each phase ends with something the author can run, tests passing, `PIPELINE.md` and the
+skill updated for what changed, a commit and a push to `master` with CI green.
 
 1. **Episode files and resolver.** `pyproject.toml`, `CLAUDE.md`, `episode.py`, `tts.py`,
    schemas, `model.py`, `anchors.py`, `evaluate.py`, `check.py` without stills. The demo
@@ -483,10 +535,12 @@ Copy these into the new repository's `CLAUDE.md` in phase 1.
 - Git: commit after every finished step, scope first (`studio: canvas drag`, `S03: apply
   author's notes`); a scene document is committed together with the beats it implements;
   the author's own edits to beats and pins are committed separately (`S02: author's beat
-  edits`); look at `git status` first. Never rewrite history, never push unless asked.
-  `media/` and `*.wav` are ignored.
-- One test file, plain asserts, for the logic that can break silently: parsing, interpolation,
-  anchors, overrides, template substitution, cache keys, cue grouping, karaoke marks. No GUI tests.
+  edits`); look at `git status` first. Never rewrite history. The repository is private
+  and the author works on `master`: push to `master` after each finished phase and keep
+  CI green. `media/` and `*.wav` are ignored (except the demo's audio).
+- Tests in `tests/` with pytest and plain asserts for the logic that can break silently:
+  parsing, interpolation, anchors, overrides, template substitution, cache keys, cue
+  grouping, karaoke marks. GUI tests are smoke tests only (pytest-qt, offscreen).
 - Keep the two renderers' drawing functions next to each other per primitive in the
   review so they do not drift; when they disagree, Manim is right.
 - When a decision here turns out wrong in practice, ask, then update this file.

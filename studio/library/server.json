@@ -1,0 +1,10 @@
+{
+ "id": "server",
+ "description": "A rack server: stacked units with lights.",
+ "params": {"color": {"type": "color", "default": "hardware"}, "units": {"type": "int", "default": 3}},
+ "children": [
+  {"id": "unit", "use": "rect", "props": {"width": 1.0, "height": 0.3, "corner": 0.04, "stroke": "$color", "fill": "panel"}, "repeat": "$units", "spread": {"y": [0.35, -0.35]}},
+  {"id": "light", "use": "dot", "props": {"radius": 0.035, "fill": "network", "x": 0.35}, "repeat": "$units", "spread": {"y": [0.35, -0.35]}}
+ ],
+ "note": ""
+}

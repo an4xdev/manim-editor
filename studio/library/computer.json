@@ -1,0 +1,11 @@
+{
+ "id": "computer",
+ "description": "A desktop computer: screen on a stand.",
+ "params": {"color": {"type": "color", "default": "hardware"}},
+ "children": [
+  {"id": "screen", "use": "rect", "props": {"width": 1.2, "height": 0.8, "corner": 0.06, "stroke": "$color", "fill": "panel", "y": 0.2}},
+  {"id": "stand", "use": "line", "props": {"start": [0.0, -0.2], "end": [0.0, -0.4], "stroke": "$color"}},
+  {"id": "base", "use": "line", "props": {"start": [-0.3, -0.4], "end": [0.3, -0.4], "stroke": "$color"}}
+ ],
+ "note": ""
+}

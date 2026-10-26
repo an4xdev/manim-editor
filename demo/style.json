@@ -1,0 +1,8 @@
+{
+ "background": "#0E1116",
+ "text": "#E6E6E6",
+ "colors": {"hardware": "#F28C28", "network": "#3DD68C", "panel": "#151A21"},
+ "fonts": {"sans": "sans-serif", "mono": "monospace"},
+ "sizes": {"label": 22, "caption": 30, "caption_buff": 0.4, "stroke": 3, "dim": 0.4},
+ "durations": {"fade": 0.4, "move": 0.8, "zoom": 1.0}
+}
