@@ -187,3 +187,75 @@ def test_clicking_a_key_puts_the_playhead_on_it_so_the_canvas_edits_that_key(win
     qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=(start + QPointF(40, 0)).toPoint())
     keys = next(t for t in scene_json(demo)["tracks"] if t["target"] == "timer")["keys"]
     assert len(keys) == 1
+
+
+def _prop_box(win, name):
+    from PySide6.QtWidgets import QAbstractSpinBox, QWidget
+
+    row = win.props.widget().findChild(QWidget, f"field_{name}")
+    return row, row.findChild(QAbstractSpinBox)
+
+
+def test_wheel_changes_a_field_only_when_it_has_focus(win, qtbot):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+
+    win.s.select(element="timer")
+    _, box = _prop_box(win, "x")
+    before = box.value()
+
+    def wheel():
+        ev = QWheelEvent(
+            QPointF(5, 5),
+            QPointF(box.mapToGlobal(QPoint(5, 5))),
+            QPoint(0, 0),
+            QPoint(0, 120),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        QApplication.sendEvent(box, ev)
+
+    win.canvas.setFocus()
+    wheel()
+    assert box.value() == before
+    box.setFocus()
+    qtbot.waitUntil(box.hasFocus, timeout=1000)
+    wheel()
+    assert box.value() != before
+
+
+def test_lock_makes_the_properties_read_only(win):
+    win.s.select(element="timer")
+    try:
+        win.props.lock_button.setChecked(True)
+        _, box = _prop_box(win, "x")
+        assert not box.isEnabled()
+        win.props.lock_button.setChecked(False)
+        _, box = _prop_box(win, "x")
+        assert box.isEnabled()
+    finally:
+        win.props.set_locked(False)
+
+
+def test_revert_button_puts_back_the_previous_value(win, demo):
+    from PySide6.QtWidgets import QToolButton
+
+    win.s.select(element="timer")
+    _, box = _prop_box(win, "opacity")
+    assert box.value() == 1.0
+    box.setValue(0.25)
+    box.editingFinished.emit()
+    inst = next(e for e in scene_json(demo)["elements"] if e["id"] == "timer")
+    assert inst["props"]["opacity"] == 0.25
+    row, _ = _prop_box(win, "opacity")
+    revert = row.findChild(QToolButton, "revert")
+    assert revert is not None and "0.25" not in revert.toolTip()
+    revert.click()
+    inst = next(e for e in scene_json(demo)["elements"] if e["id"] == "timer")
+    assert inst["props"]["opacity"] == 1.0
+    win.s.undo.undo()  # the revert is an ordinary undoable edit
+    inst = next(e for e in scene_json(demo)["elements"] if e["id"] == "timer")
+    assert inst["props"]["opacity"] == 0.25

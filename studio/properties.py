@@ -1,5 +1,9 @@
 """The properties panel: the selected element's props, the selected key's values and ease,
-the selected action or sound, the scene's settings, and `note` fields."""
+the selected action or sound, the scene's settings, and `note` fields.
+
+Guards against accidental edits: the wheel changes a spin box or combo box only when it has
+focus (otherwise it scrolls the panel), a padlock makes the whole panel read-only, and a
+field changed in this session shows a ↶ button that puts its previous value back."""
 
 from __future__ import annotations
 
@@ -7,8 +11,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QSettings, Qt
+from PySide6.QtGui import QKeyEvent, QKeySequence
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
@@ -19,6 +25,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSpinBox,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -50,6 +57,9 @@ class PropertiesPanel(QScrollArea):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.t = 0.0
         self.fmt = "horizontal"
+        self.wheel_needs_focus = True
+        self.locked = bool(QSettings("Studio", "Studio").value("properties_locked", False, bool))
+        self.previous: dict[tuple, Any] = {}  # (selection, field) -> value before the last edit
         session.selection_changed.connect(self.rebuild)
         session.changed.connect(lambda w: self.rebuild() if w not in ("live",) else None)
         self.rebuild()
@@ -64,9 +74,26 @@ class PropertiesPanel(QScrollArea):
             return
         body = QWidget()
         body.setObjectName("panel")
-        lay = QVBoxLayout(body)
-        lay.setContentsMargins(10, 10, 10, 10)
+        outer = QVBoxLayout(body)
+        outer.setContentsMargins(10, 6, 10, 10)
+        outer.setSpacing(4)
+        top = QHBoxLayout()
+        top.addStretch(1)
+        self.lock_button = QToolButton()
+        self.lock_button.setCheckable(True)
+        self.lock_button.setChecked(self.locked)
+        self.lock_button.setIcon(theme.icon("lock-outline" if self.locked else "lock-open-outline"))
+        self.lock_button.setToolTip(
+            "Unlock the properties" if self.locked else "Lock the properties (read-only)"
+        )
+        self.lock_button.toggled.connect(self.set_locked)
+        top.addWidget(self.lock_button)
+        outer.addLayout(top)
+        self.content = QWidget()
+        lay = QVBoxLayout(self.content)
+        lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
+        outer.addWidget(self.content)
         sel = self.s.selection
         if self.s.scene is None:
             lay.addWidget(QLabel("Open a scene"))
@@ -84,16 +111,81 @@ class PropertiesPanel(QScrollArea):
             self._camera(lay, sel.camera_key)
         else:
             self._scene(lay)
-        lay.addStretch(1)
+        outer.addStretch(1)
+        self.content.setEnabled(not self.locked)
+        for w in self.content.findChildren(QWidget):
+            if isinstance(w, QAbstractSpinBox | QComboBox):
+                w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            if isinstance(w, QAbstractSpinBox | QComboBox | QLineEdit):
+                w.installEventFilter(self)
         self.setWidget(body)
+
+    def set_locked(self, on: bool) -> None:
+        self.locked = on
+        QSettings("Studio", "Studio").setValue("properties_locked", on)
+        self.rebuild()
+
+    def eventFilter(self, obj: QObject, e: QEvent) -> bool:
+        if (
+            e.type() == QEvent.Type.Wheel
+            and self.wheel_needs_focus
+            and isinstance(obj, QAbstractSpinBox | QComboBox)
+            and not obj.hasFocus()
+        ):
+            QCoreApplication.sendEvent(self.verticalScrollBar(), e)
+            return True
+        if (
+            e.type() == QEvent.Type.ShortcutOverride
+            and isinstance(e, QKeyEvent)
+            and (
+                e.matches(QKeySequence.StandardKey.Undo) or e.matches(QKeySequence.StandardKey.Redo)
+            )
+        ):
+            e.ignore()  # the app's undo / redo, not the text field's own
+            return True
+        return super().eventFilter(obj, e)
+
+    def _sel_key(self) -> tuple:
+        sel = self.s.selection
+        return (self.s.scene, sel.element, sel.key, sel.action, sel.clip, sel.camera_key, self.fmt)
 
     def _heading(self, lay: QVBoxLayout, text: str) -> None:
         h = QLabel(text)
         h.setObjectName("heading")
         lay.addWidget(h)
 
-    def _field(self, value: Any, on_change: Any, kind: str | None = None) -> QWidget:
-        """An editor for a JSON value; on_change(new_value) is called when it is finished."""
+    def _field(
+        self, value: Any, on_change: Any, kind: str | None = None, name: str = ""
+    ) -> QWidget:
+        """An editor for a JSON value with a ↶ revert button; on_change(new_value) is called
+        when it is finished."""
+        if not name:
+            return self._editor(value, on_change, kind)
+        key = (self._sel_key(), name)
+
+        def changed(new: Any) -> None:
+            if new != value:
+                self.previous[key] = value
+                on_change(new)
+
+        row = QWidget()
+        row.setObjectName(f"field_{name}")
+        h = QHBoxLayout(row)
+        h.setContentsMargins(0, 0, 0, 0)
+        h.setSpacing(2)
+        h.addWidget(self._editor(value, changed, kind), 1)
+        if key in self.previous and self.previous[key] != value:
+            prev = self.previous[key]
+            b = QToolButton()
+            b.setObjectName("revert")
+            b.setIcon(theme.icon("undo-variant"))
+            shown = json.dumps(prev, ensure_ascii=False)
+            b.setToolTip(f"Put back the previous value: {shown}")
+            b.clicked.connect(lambda: changed(prev))
+            h.addWidget(b)
+        return row
+
+    def _editor(self, value: Any, on_change: Any, kind: str | None = None) -> QWidget:
         kind = kind or (
             "bool"
             if isinstance(value, bool)
@@ -208,7 +300,7 @@ class PropertiesPanel(QScrollArea):
 
                 self.s.edit(f"Set {n}", fn)
 
-            form.addRow(name, self._field(value, setter, kind))
+            form.addRow(name, self._field(value, setter, kind, name))
         lay.addLayout(form)
         note = QLineEdit(inst.get("note", ""))
         note.setPlaceholderText("Note on this element, for Claude")
@@ -253,7 +345,7 @@ class PropertiesPanel(QScrollArea):
         def set_at(v: Any) -> None:
             self.s.edit("Move key", lambda: key.__setitem__("at", v))
 
-        form.addRow("at", self._field(key["at"], set_at, "json"))
+        form.addRow("at", self._field(key["at"], set_at, "json", "at"))
         try:
             when = self.s.timing().resolve(key["at"])
             form.addRow("", QLabel(f"= {when:.2f} s"))
@@ -280,7 +372,7 @@ class PropertiesPanel(QScrollArea):
             form.addRow(
                 name
                 + (" (9:16)" if self.fmt == "vertical" and name in key.get("vertical", {}) else ""),
-                self._field(v, setter, self._kind_of(name, v)),
+                self._field(v, setter, self._kind_of(name, v), name),
             )
         ease = QComboBox()
         ease.addItems(["(none)", *EASES.keys()])
@@ -360,7 +452,7 @@ class PropertiesPanel(QScrollArea):
 
                 self.s.edit(f"Set {n}", fn)
 
-            form.addRow(name, self._field(obj.get(name), setter, kinds.get(name)))
+            form.addRow(name, self._field(obj.get(name), setter, kinds.get(name), name))
         lay.addLayout(form)
         b = QPushButton("Delete")
         b.setIcon(theme.icon("delete-outline"))

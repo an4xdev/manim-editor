@@ -179,6 +179,8 @@ class MainWindow(QMainWindow):
         redo = self.s.undo.createRedoAction(self, "Redo")
         redo.setIcon(theme.icon("redo"))
         redo.setShortcut(QKeySequence.StandardKey.Redo)
+        for act in (undo, redo):  # also while a dock floats or a field has focus
+            act.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
         tb.addAction(undo)
         tb.addAction(redo)
         tb.addSeparator()
