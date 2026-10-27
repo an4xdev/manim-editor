@@ -443,7 +443,7 @@ class TimelineView(QWidget):
             k = self._hit_key(r, x)
             if k is not None:
                 self.s.select(element=r.target, key=k)
-                self._go_to(self.s.track(r.target)["keys"][k]["at"])
+                self._go_to((self.s.track(r.target) or {})["keys"][k]["at"])
                 self.drag = Drag("key", target=r.target, index=k, before=self.s.begin())
                 return
             a = self._hit_action(r, x)
