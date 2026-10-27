@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -79,6 +80,9 @@ class Selection:
     extra: list[str] = field(default_factory=list)  # other selected elements
 
 
+log = logging.getLogger("studio.session")
+
+
 class Session(QObject):
     changed = Signal(str)  # "scene" | "beats" | "pins" | "audio" | "style" | "elements" | "episode"
     conflict = Signal(str)  # message; the banner offers keep mine / take disk
@@ -102,6 +106,7 @@ class Session(QObject):
         self._ev_error: str | None = None
         self.lib = Library.load(self.episode.root)
         self.style = self.episode.style()
+        self.conflict.connect(lambda m: log.warning(f"conflict: {m}"))
         self.watcher = QFileSystemWatcher(self)
         self.watcher.fileChanged.connect(self._on_file_changed)
         self.watcher.directoryChanged.connect(self._on_dir_changed)
@@ -157,6 +162,7 @@ class Session(QObject):
 
     def external_change(self, path: Path) -> None:
         """A file changed on disk by someone else."""
+        log.info(f"changed on disk: {path}")
         ep = self.episode
         name = path.name
         if path.parent.name == "elements" or name == "style.json":
@@ -285,6 +291,7 @@ class Session(QObject):
         after = self.snapshot()
         if (after.doc, after.beats, after.timing) == (before.doc, before.beats, before.timing):
             return
+        log.info(f"edit {self.scene}: {text}")
         self._save()
         self.undo.push(SnapshotCommand(self, self.scene or "", before, after, text))
         self._ev = None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from pathlib import Path
 from typing import Any
@@ -33,7 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from studio import theme
+from studio import logs, theme
 from studio.canvas import Canvas
 from studio.elements import ElementEditor
 from studio.model import PRIMITIVES
@@ -42,6 +43,8 @@ from studio.properties import PropertiesPanel
 from studio.render import QUALITIES, python_exe
 from studio.session import Session
 from studio.timeline import BeatPanel, Player, TimelineView, WaveformView
+
+log = logging.getLogger("studio")
 
 
 class Banner(QFrame):
@@ -100,6 +103,10 @@ class MainWindow(QMainWindow):
         self._docks()
         self._menus()
         self._wire()
+        self.log_bridge = logs.LogBridge(self)
+        self.log_bridge.record.connect(self._log_record)
+        self._log_handler = logs.attach(self.log_bridge)
+        log.info(f"open episode {self.s.episode.root}")
         self.statusBar().showMessage("Ready")
         settings = QSettings("Studio", "Studio")
         if settings.value("geometry"):
@@ -351,6 +358,8 @@ class MainWindow(QMainWindow):
             v.addAction(d.toggleViewAction())
         v.addSeparator()
         v.addAction("Fit timeline", self.timeline.fit, "Ctrl+0")
+        h = self.menuBar().addMenu("&Help")
+        h.addAction("Open log folder", self.open_logs)
         play = QAction("Play / pause", self)
         play.setShortcut(Qt.Key.Key_Space)
         play.setShortcutContext(Qt.ShortcutContext.ApplicationShortcut)
@@ -438,6 +447,7 @@ class MainWindow(QMainWindow):
             self.add_menu.addAction(f"{name} ({origin})", lambda n=name: self.add_element(n))
 
     def open_scene(self, scene: str) -> None:
+        log.info(f"open scene {scene}")
         self.player.stop()
         self.s.open_scene(scene)
         self.refresh_scenes()
@@ -611,6 +621,13 @@ class MainWindow(QMainWindow):
         if self.s.scene:
             self.renderer.still(self.s.episode, self.s.scene, self.fmt, self.timeline.t)
 
+    def _log_record(self, text: str, level: int) -> None:
+        self.log.appendPlainText(text)
+        if level >= logging.ERROR:
+            self.statusBar().showMessage(
+                f"{text.splitlines()[0]}  (details: Help → Open log folder)"
+            )
+
     def _log(self, line: str) -> None:
         self.log.appendPlainText(line)
         if " late at " in line or "Error" in line or "error" in line:
@@ -622,6 +639,7 @@ class MainWindow(QMainWindow):
         proc.setWorkingDirectory(str(self.s.episode.root))
         argv = ["-m", module, str(self.s.episode.root), *[a for a in args if a]]
         self._log(f"$ {module} {' '.join(argv[2:])}")
+        log.info(f"run {module} {' '.join(argv[2:])}")
         proc.readyReadStandardOutput.connect(
             lambda: [
                 self._log(x)
@@ -632,6 +650,10 @@ class MainWindow(QMainWindow):
         )
         proc.finished.connect(
             lambda code, _s: (
+                log.log(
+                    logging.INFO if code == 0 else logging.WARNING,
+                    f"{module} finished with exit code {code}",
+                ),
                 self._log(f"{module} finished with exit code {code}"),
                 self.statusBar().showMessage(f"{module}: exit {code}"),
                 self.procs.remove(proc) if proc in self.procs else None,
@@ -653,18 +675,29 @@ class MainWindow(QMainWindow):
         self._log(text)
 
     def open_media(self) -> None:
-        from PySide6.QtCore import QUrl
-        from PySide6.QtGui import QDesktopServices
-
         self.s.episode.media.mkdir(exist_ok=True)
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.s.episode.media)))
+        open_folder(self.s.episode.media)
+
+    def open_logs(self) -> None:
+        folder = logs.log_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        open_folder(folder)
 
     def closeEvent(self, e: Any) -> None:
+        log.info("close window")
+        logs.detach(self._log_handler)
         self.player.stop()
         settings = QSettings("Studio", "Studio")
         settings.setValue("geometry", self.saveGeometry())
         settings.setValue("state", self.saveState())
         super().closeEvent(e)
+
+
+def open_folder(path: Path) -> None:
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -673,12 +706,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("episode", nargs="?", default=".")
     args = ap.parse_args(argv)
+    logs.setup()
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("Studio")
     theme.apply(app)
     win = MainWindow(args.episode)
     win.show()
-    return app.exec()
+    code = app.exec()
+    log.info(f"exit {code}")
+    return code
 
 
 if __name__ == "__main__":

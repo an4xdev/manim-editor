@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,8 @@ from studio.model import Library, Node, expand_scene
 from studio.render import SCENE_FILE, python_exe
 
 DEBOUNCE_MS = 2000
+
+log = logging.getLogger("studio.preview")
 
 
 def used_elements(doc: dict, lib: Library) -> list[str]:
@@ -144,6 +147,7 @@ class PreviewRenderer(QObject):
             args.append("-s")
         args += [str(SCENE_FILE), "JsonScene"]
         self.started.emit(f"{'still' if kind == 'still' else 'preview'} {scene} ({fmt})")
+        log.info(f"render {kind} {scene} ({fmt}) -> {out.name}")
         self.proc.start(python_exe(), args)
 
     def _read(self) -> None:
@@ -155,6 +159,10 @@ class PreviewRenderer(QObject):
 
     def _finished(self, code: int, _status: Any) -> None:
         kind, ep, scene, fmt, out, t = self._current or (None,) * 6
+        log.log(
+            logging.INFO if code == 0 else logging.WARNING,
+            f"render {kind} {scene} ({fmt}) finished with exit code {code}",
+        )
         tmp = out.parent / f"tmp_{scene}_{fmt}_{kind}" if out else None
         if code == 0 and tmp is not None:
             pattern = "*.png" if kind == "still" else "*.mp4"
