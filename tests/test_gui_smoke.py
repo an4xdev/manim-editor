@@ -140,3 +140,29 @@ def _move_event(pos):
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
     )
+
+
+def test_preview_has_no_native_windows_and_shows_video_frames(win, qtbot, tmp_path):
+    import shutil
+    import subprocess
+
+    from PySide6.QtWidgets import QWidget
+
+    native = [
+        w for w in win.findChildren(QWidget) if w.testAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+    ]
+    assert native == []
+    if shutil.which("ffmpeg") is None or win.preview.player is None:
+        pytest.skip("no ffmpeg or no Qt multimedia")
+    mp4 = tmp_path / "clip.mp4"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=d=1:s=160x90:r=15"]
+        + ["-pix_fmt", "yuv420p", str(mp4)],
+        check=True,
+    )
+    win.preview.show_video(str(mp4))
+    win.preview.seek(0.5)
+    qtbot.waitUntil(
+        lambda: win.preview._pix is not None and not win.preview._pix.isNull(), timeout=5000
+    )
+    assert win.preview.stack.currentWidget() is win.preview.image

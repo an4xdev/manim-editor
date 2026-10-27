@@ -707,6 +707,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("episode", nargs="?", default=".")
     args = ap.parse_args(argv)
     logs.setup()
+    # keep native windows from spreading to siblings (Wayland refuses their mouse grabs)
+    QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings)
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("Studio")
     theme.apply(app)

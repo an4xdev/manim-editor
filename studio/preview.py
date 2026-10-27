@@ -187,7 +187,11 @@ class PreviewRenderer(QObject):
 
 
 class PreviewPanel(QWidget):
-    """The -ql render, synced to the playhead; a still replaces it until the next render."""
+    """The -ql render, synced to the playhead; a still replaces it until the next render.
+
+    Video frames go through a QVideoSink into a plain QLabel: QVideoWidget embeds a native
+    window, which on Wayland turns its siblings (the canvas) native too and breaks their
+    mouse grabs ("This plugin supports grabbing the mouse only for popup windows")."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -205,20 +209,22 @@ class PreviewPanel(QWidget):
         self.stack.addWidget(self.label)
         self.stack.addWidget(self.image)
         self.player: Any = None
-        self.video: Any = None
+        self.sink: Any = None
         try:
-            from PySide6.QtMultimedia import QMediaPlayer
-            from PySide6.QtMultimediaWidgets import QVideoWidget
+            from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
 
-            self.video = QVideoWidget()
             self.player = QMediaPlayer(self)
-            self.player.setVideoOutput(self.video)
-            self.stack.addWidget(self.video)
+            self.sink = QVideoSink(self)
+            self.player.setVideoSink(self.sink)
+            self.sink.videoFrameChanged.connect(self._frame)
+            self.player.errorOccurred.connect(lambda _e, msg: log.warning(f"preview player: {msg}"))
         except Exception:
-            pass
+            log.exception("no video playback for the preview")
+            self.player = None
         lay.addWidget(self.stack)
         self.path: str | None = None
         self._pix: QPixmap | None = None
+        self._showing_video = False
 
     def show_video(self, path: str) -> None:
         self.path = path
@@ -226,11 +232,23 @@ class PreviewPanel(QWidget):
             self.label.setText(f"Rendered: {Path(path).name}")
             self.stack.setCurrentWidget(self.label)
             return
+        self._showing_video = True
         self.player.setSource(QUrl.fromLocalFile(path))
         self.player.pause()
-        self.stack.setCurrentWidget(self.video)
+        self.stack.setCurrentWidget(self.image)
+
+    def _frame(self, frame: Any) -> None:
+        if not self._showing_video or not frame.isValid():
+            return
+        img = frame.toImage()
+        if not img.isNull():
+            self._pix = QPixmap.fromImage(img)
+            self._fit()
 
     def show_still(self, path: str) -> None:
+        self._showing_video = False
+        if self.player is not None:
+            self.player.pause()
         self._pix = QPixmap(path)
         self._fit()
         self.stack.setCurrentWidget(self.image)
@@ -249,11 +267,11 @@ class PreviewPanel(QWidget):
         self._fit()
 
     def seek(self, t: float) -> None:
-        if self.player is not None and self.path:
+        if self.player is not None and self.path and self._showing_video:
             self.player.setPosition(int(t * 1000))
 
     def play(self, t: float) -> None:
-        if self.player is not None and self.path and self.stack.currentWidget() is self.video:
+        if self.player is not None and self.path and self._showing_video:
             self.player.setPosition(int(t * 1000))
             self.player.play()
 
