@@ -166,3 +166,24 @@ def test_preview_has_no_native_windows_and_shows_video_frames(win, qtbot, tmp_pa
         lambda: win.preview._pix is not None and not win.preview._pix.isNull(), timeout=5000
     )
     assert win.preview.stack.currentWidget() is win.preview.image
+
+
+def test_clicking_a_key_puts_the_playhead_on_it_so_the_canvas_edits_that_key(win, qtbot, demo):
+    tl = win.timeline
+    win.set_time(0.0)
+    row = next(r for r in tl.rows() if r.kind == "element" and r.target == "timer")
+    key_t = tl.resolve(win.s.track("timer")["keys"][0]["at"])
+    tl.fit()
+    pos = QPointF(tl.x_of(key_t), row.y + row.h / 2).toPoint()
+    qtbot.mousePress(tl, Qt.MouseButton.LeftButton, pos=pos)
+    qtbot.mouseRelease(tl, Qt.MouseButton.LeftButton, pos=pos)
+    assert win.s.selection.key == 0
+    assert abs(win.canvas.t - key_t) < 1e-6
+    canvas = win.canvas
+    ev = win.s.evaluator()
+    start = canvas.screen_rect(canvas.node_box(ev, ev.state_at(key_t), "timer")).center()
+    qtbot.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
+    canvas.mouseMoveEvent(_move_event(start + QPointF(40, 0)))
+    qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=(start + QPointF(40, 0)).toPoint())
+    keys = next(t for t in scene_json(demo)["tracks"] if t["target"] == "timer")["keys"]
+    assert len(keys) == 1
