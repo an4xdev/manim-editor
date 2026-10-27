@@ -38,6 +38,7 @@ from studio import logs, theme
 from studio.canvas import Canvas
 from studio.elements import ElementEditor
 from studio.model import PRIMITIVES
+from studio.preferences import PreferencesDialog, Prefs
 from studio.preview import PreviewPanel, PreviewRenderer
 from studio.properties import PropertiesPanel
 from studio.render import QUALITIES, python_exe
@@ -75,6 +76,7 @@ class MainWindow(QMainWindow):
     def __init__(self, episode: Path | str):
         super().__init__()
         self.s = Session(episode)
+        self.prefs = Prefs()
         self.setWindowTitle(f"Studio — {self.s.episode.name}")
         self.resize(1500, 920)
         self.player = Player(self.s, self)
@@ -107,6 +109,7 @@ class MainWindow(QMainWindow):
         self.log_bridge.record.connect(self._log_record)
         self._log_handler = logs.attach(self.log_bridge)
         log.info(f"open episode {self.s.episode.root}")
+        self.apply_prefs()
         self.statusBar().showMessage("Ready")
         settings = QSettings("Studio", "Studio")
         if settings.value("geometry"):
@@ -173,10 +176,10 @@ class MainWindow(QMainWindow):
             tb.addWidget(b)
         self.view_group.idClicked.connect(self.set_view_mode)
         tb.addSeparator()
-        undo = self.s.undo.createUndoAction(self, "Undo")
+        self.act_undo = undo = self.s.undo.createUndoAction(self, "Undo")
         undo.setIcon(theme.icon("undo"))
         undo.setShortcut(QKeySequence.StandardKey.Undo)
-        redo = self.s.undo.createRedoAction(self, "Redo")
+        self.act_redo = redo = self.s.undo.createRedoAction(self, "Redo")
         redo.setIcon(theme.icon("redo"))
         redo.setShortcut(QKeySequence.StandardKey.Redo)
         for act in (undo, redo):  # also while a dock floats or a field has focus
@@ -232,11 +235,13 @@ class MainWindow(QMainWindow):
     def _export_menu(self) -> QMenu:
         menu = QMenu(self)
         q_menu = menu.addMenu("Quality")
-        self.quality = "l"
+        self.quality = self.prefs.export_quality
         group = QActionGroup(self)
+        self.quality_actions: dict[str, QAction] = {}
         for q, name in QUALITIES.items():
             act = QAction(f"{q} — {name}", self, checkable=True)
-            act.setChecked(q == "l")
+            act.setChecked(q == self.quality)
+            self.quality_actions[q] = act
             act.triggered.connect(lambda _=False, qq=q: setattr(self, "quality", qq))
             group.addAction(act)
             q_menu.addAction(act)
@@ -355,6 +360,13 @@ class MainWindow(QMainWindow):
         m = self.menuBar().addMenu("&File")
         m.addAction("Open episode…", self.open_episode, QKeySequence.StandardKey.Open)
         m.addAction("Quit", self.close, QKeySequence.StandardKey.Quit)
+        e = self.menuBar().addMenu("&Edit")
+        e.addAction(self.act_undo)
+        e.addAction(self.act_redo)
+        e.addSeparator()
+        prefs = e.addAction("Preferences…", self.edit_prefs)
+        prefs.setShortcut(QKeySequence("Ctrl+,"))
+        prefs.setMenuRole(QAction.MenuRole.PreferencesRole)
         v = self.menuBar().addMenu("&View")
         for d in (self.dock_scenes, self.dock_props, self.dock_timeline, self.dock_log):
             v.addAction(d.toggleViewAction())
@@ -388,6 +400,7 @@ class MainWindow(QMainWindow):
         self.beats.play_range.connect(lambda a, b: (self.player.play(a, b), self.preview.play(a)))
         self.s.changed.connect(self._changed)
         self.s.message.connect(self.statusBar().showMessage)
+        self.preview.render_requested.connect(lambda: self.request_preview(False))
         self.renderer.ready.connect(self._preview_ready)
         self.renderer.still_ready.connect(self._still_ready)
         self.renderer.started.connect(
@@ -533,10 +546,8 @@ class MainWindow(QMainWindow):
     def set_view_mode(self, i: int) -> None:
         total = sum(self.view_split.sizes()) or 800
         self.view_split.setSizes([[total, 0], [total // 2, total // 2], [0, total]][i])
-        if i == 2:
-            self.request_preview(False)
-        elif i == 1:
-            self.request_preview(True)
+        if i:
+            self.request_preview(True)  # renders only when auto preview is on
 
     def _guides(self, on: bool) -> None:
         self.canvas.show_guides = on
@@ -599,10 +610,19 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ preview and processes
 
     def request_preview(self, debounce: bool = True) -> None:
+        """debounce=True is an automatic request (after a change); False is the button."""
         if self.s.scene is None or not self.s.episode.scene_path(self.s.scene).exists():
             return
-        if self.view_split.sizes()[1] == 0 and debounce:
-            return  # preview hidden: render on demand only
+        if debounce and (self.view_split.sizes()[1] == 0 or not self.prefs.auto_preview):
+            # preview hidden or auto preview off: show a matching render, never start one
+            cached = self.renderer.cached(
+                self.s.episode, self.s.scene, self.s.doc, self.fmt, self.s.lib
+            )
+            if cached:
+                self._preview_ready(cached)
+            else:
+                self.preview.set_stale(True)
+            return
         self.renderer.request(
             self.s.episode, self.s.scene, self.s.doc, self.fmt, self.s.lib, debounce
         )
@@ -685,6 +705,20 @@ class MainWindow(QMainWindow):
         folder.mkdir(parents=True, exist_ok=True)
         open_folder(folder)
 
+    def apply_prefs(self) -> None:
+        p = self.prefs
+        self.renderer.timer.setInterval(int(p.preview_delay_s * 1000))
+        self.props.wheel_needs_focus = p.wheel_needs_focus
+        logs.set_level(p.log_level)
+        self.quality = p.export_quality
+        self.quality_actions[self.quality].setChecked(True)
+
+    def edit_prefs(self) -> None:
+        if PreferencesDialog(self.prefs, self).exec():
+            self.apply_prefs()
+            log.info("preferences changed")
+            self.request_preview(True)
+
     def closeEvent(self, e: Any) -> None:
         log.info("close window")
         logs.detach(self._log_handler)
@@ -708,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("episode", nargs="?", default=".")
     args = ap.parse_args(argv)
-    logs.setup()
+    logs.setup(Prefs().log_level)
     # keep native windows from spreading to siblings (Wayland refuses their mouse grabs)
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings)
     app = QApplication.instance() or QApplication(sys.argv[:1])

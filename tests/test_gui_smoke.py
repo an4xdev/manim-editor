@@ -259,3 +259,33 @@ def test_revert_button_puts_back_the_previous_value(win, demo):
     win.s.undo.undo()  # the revert is an ordinary undoable edit
     inst = next(e for e in scene_json(demo)["elements"] if e["id"] == "timer")
     assert inst["props"]["opacity"] == 0.25
+
+
+def test_auto_preview_off_never_starts_a_render(win, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    from studio.preferences import Prefs
+
+    win.prefs = Prefs(QSettings(str(tmp_path / "studio.ini"), QSettings.Format.IniFormat))
+    win.prefs.set("auto_preview", False)
+    win.apply_prefs()
+    win.view_group.button(2).click()
+    win.s.edit("move", lambda: win.canvas._apply("timer", {"x": 0.5, "y": -1.0}))
+    assert win.renderer.pending is None and win.renderer.proc is None
+    assert "Render preview" in win.preview.status.text()
+
+
+def test_preferences_dialog_writes_the_settings(win, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    from studio.preferences import PreferencesDialog, Prefs
+
+    prefs = Prefs(QSettings(str(tmp_path / "studio.ini"), QSettings.Format.IniFormat))
+    dlg = PreferencesDialog(prefs, win)
+    dlg.auto_preview.setChecked(False)
+    dlg.delay.setValue(4.0)
+    dlg.quality.setCurrentIndex(2)
+    dlg.accept()
+    assert prefs.auto_preview is False
+    assert prefs.preview_delay_s == 4.0
+    assert prefs.export_quality == "h"

@@ -15,7 +15,14 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from studio import theme
 from studio.episode import Episode
@@ -77,6 +84,18 @@ class PreviewRenderer(QObject):
         self.timer.setInterval(DEBOUNCE_MS)
         self.timer.timeout.connect(self._start_pending)
         self._current: tuple | None = None
+
+    def cached(
+        self, ep: Episode, scene: str, doc: dict, fmt: str, lib: Library | None = None
+    ) -> str | None:
+        """The rendered preview for this exact state, if there is one."""
+        out = (
+            ep.media
+            / "studio"
+            / "preview"
+            / f"{scene}_{fmt}_{cache_key(ep, scene, doc, fmt, lib)}.mp4"
+        )
+        return str(out) if out.exists() else None
 
     def request(
         self,
@@ -193,13 +212,27 @@ class PreviewPanel(QWidget):
     window, which on Wayland turns its siblings (the canvas) native too and breaks their
     mouse grabs ("This plugin supports grabbing the mouse only for popup windows")."""
 
+    render_requested = Signal()
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("panel")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(6, 2, 6, 0)
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        bar.addWidget(self.status, 1)
+        self.render_button = QPushButton("Render preview")
+        self.render_button.setIcon(theme.icon("refresh"))
+        self.render_button.setToolTip("Render the Manim -ql preview of the current state")
+        self.render_button.clicked.connect(self.render_requested)
+        bar.addWidget(self.render_button)
+        lay.addLayout(bar)
         self.stack = QStackedWidget()
-        self.label = QLabel("Manim -ql preview: renders 2 s after each change")
+        self.label = QLabel("Manim -ql preview: press Render preview")
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label.setObjectName("muted")
         self.label.setStyleSheet(f"background: {theme.TOKENS['bg']};")
@@ -228,6 +261,7 @@ class PreviewPanel(QWidget):
 
     def show_video(self, path: str) -> None:
         self.path = path
+        self.set_stale(False)
         if self.player is None:
             self.label.setText(f"Rendered: {Path(path).name}")
             self.stack.setCurrentWidget(self.label)
@@ -280,5 +314,10 @@ class PreviewPanel(QWidget):
             self.player.pause()
 
     def message(self, text: str) -> None:
+        self.status.setText(text)
         if self.stack.currentWidget() is self.label:
             self.label.setText(text)
+
+    def set_stale(self, stale: bool) -> None:
+        """Show whether the picture matches the scene as it is now."""
+        self.status.setText("Out of date — press Render preview" if stale else "")
