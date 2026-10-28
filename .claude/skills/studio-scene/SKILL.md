@@ -159,3 +159,5 @@ arrow. For 9:16 add `"vertical"` to `formats` and a key at `{"seconds": 0}` per 
 ## Learnings
 - 2026-10-28: lay a scene out for both formats from the start (`"formats": ["horizontal", "vertical"]`, `vertical` on the keys). A scene written for 16:9 alone shows its 16:9 positions in 9:16, cut to the middle 4.5 units.
 - 2026-10-28: a value in `vertical` glides from one key that has it to the next across everything between, even while the element is on screen; repeat the value on a key where it must stop. To fill the 9:16 width with a wide thing, key its own `width` in `vertical` rather than scaling it up (scale grows the height too).
+- 2026-10-28: mono text renders a little wider than `size / 120` per character when it is long (a URL measured about `size / 108`); size a panel around mono text from `size / 108` plus padding, but place the pieces of one line split into several mono elements at `size / 120`, or gaps open between them.
+- 2026-10-28: a label inside a 3.2-wide Map box is size 22 at most; "Operating system" at 24 touches the outline.
