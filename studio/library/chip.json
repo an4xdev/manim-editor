@@ -1,0 +1,19 @@
+{
+ "id": "chip",
+ "description": "An integrated circuit seen from above: a dark package with pins on four sides and a bold label on the die. 2 × 2 without the pins.",
+ "params": {
+  "label": {"type": "string", "default": "CPU"},
+  "color": {"type": "color", "default": "#D8D9DC"},
+  "pins": {"type": "int", "default": 4}
+ },
+ "children": [
+  {"id": "pin_top", "use": "rect", "props": {"width": 0.14, "height": 0.36, "corner": 0.03, "fill": "#5C5F66", "stroke": null, "y": 1.08}, "repeat": "$pins", "spread": {"x": [-0.6, 0.6]}},
+  {"id": "pin_bottom", "use": "rect", "props": {"width": 0.14, "height": 0.36, "corner": 0.03, "fill": "#5C5F66", "stroke": null, "y": -1.08}, "repeat": "$pins", "spread": {"x": [-0.6, 0.6]}},
+  {"id": "pin_left", "use": "rect", "props": {"width": 0.36, "height": 0.14, "corner": 0.03, "fill": "#5C5F66", "stroke": null, "x": -1.08}, "repeat": "$pins", "spread": {"y": [0.6, -0.6]}},
+  {"id": "pin_right", "use": "rect", "props": {"width": 0.36, "height": 0.14, "corner": 0.03, "fill": "#5C5F66", "stroke": null, "x": 1.08}, "repeat": "$pins", "spread": {"y": [0.6, -0.6]}},
+  {"id": "package", "use": "rect", "props": {"width": 2.0, "height": 2.0, "corner": 0.2, "fill": "#232428", "stroke": "#3A3B40", "stroke_width": 3}},
+  {"id": "die", "use": "rect", "props": {"width": 1.15, "height": 1.15, "corner": 0.12, "fill": "#2E3036", "stroke": "#44464D", "stroke_width": 2}},
+  {"id": "label", "use": "text", "props": {"text": "$label", "size": 40, "weight": "bold", "fill": "$color"}}
+ ],
+ "note": ""
+}

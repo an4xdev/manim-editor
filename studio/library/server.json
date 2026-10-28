@@ -1,10 +1,11 @@
 {
  "id": "server",
- "description": "A rack server: stacked units with lights.",
+ "description": "A rack server: stacked units with drive slots and lights.",
  "params": {"color": {"type": "color", "default": "hardware"}, "units": {"type": "int", "default": 3}},
  "children": [
-  {"id": "unit", "use": "rect", "props": {"width": 1.0, "height": 0.3, "corner": 0.04, "stroke": "$color", "fill": "panel"}, "repeat": "$units", "spread": {"y": [0.35, -0.35]}},
-  {"id": "light", "use": "dot", "props": {"radius": 0.035, "fill": "network", "x": 0.35}, "repeat": "$units", "spread": {"y": [0.35, -0.35]}}
+  {"id": "unit", "use": "rect", "props": {"width": 1.2, "height": 0.34, "corner": 0.07, "stroke": "$color", "stroke_width": 4, "fill": "#232428"}, "repeat": "$units", "spread": {"y": [0.4, -0.4]}},
+  {"id": "slot", "use": "line", "props": {"start": [-0.42, 0.0], "end": [-0.02, 0.0], "stroke": "#4A4C53", "stroke_width": 5}, "repeat": "$units", "spread": {"y": [0.4, -0.4]}},
+  {"id": "light", "use": "dot", "props": {"radius": 0.045, "fill": "network", "x": 0.38}, "repeat": "$units", "spread": {"y": [0.4, -0.4]}}
  ],
  "note": ""
 }

@@ -1,10 +1,10 @@
 {
  "id": "packet",
- "description": "A data packet: a small filled envelope-like square.",
+ "description": "A data packet: a small filled envelope.",
  "params": {"color": {"type": "color", "default": "network"}},
  "children": [
-  {"id": "body", "use": "rect", "props": {"width": 0.36, "height": 0.26, "corner": 0.04, "fill": "$color", "fill_opacity": 0.9, "stroke": "$color"}},
-  {"id": "flap", "use": "path", "props": {"points": [[-0.18, 0.13], [0.0, 0.0], [0.18, 0.13]], "stroke": "panel", "stroke_width": 2}}
+  {"id": "body", "use": "rect", "props": {"width": 0.44, "height": 0.32, "corner": 0.05, "fill": "$color", "stroke": null}},
+  {"id": "flap", "use": "path", "props": {"points": [[-0.2, 0.14], [0.0, 0.0], [0.2, 0.14]], "stroke": "#151A21", "stroke_width": 4}}
  ],
  "note": ""
 }

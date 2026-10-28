@@ -1,18 +1,34 @@
 {
  "id": "browser",
- "description": "A browser window with a title bar, three dots and a button.",
+ "description": "A browser window: traffic-light dots, a tab with its title, navigation, an address bar with a padlock and the URL, a light page with a button. 5 × 3.4; resize with scale.",
  "params": {
-  "color": {"type": "color", "default": "text"},
-  "width": {"type": "number", "default": 4.0},
-  "height": {"type": "number", "default": 2.6},
+  "color": {"type": "color", "default": "#E8613C"},
+  "title": {"type": "string", "default": "Example"},
+  "url": {"type": "string", "default": "https://example.com/"},
+  "page": {"type": "color", "default": "#F4F1EA"},
   "label": {"type": "string", "default": "Click me"}
  },
  "children": [
-  {"id": "frame", "use": "rect", "props": {"width": "$width", "height": "$height", "corner": 0.12, "stroke": "$color", "fill": "panel"}},
-  {"id": "bar", "use": "line", "props": {"start": [-2.0, 0.95], "end": [2.0, 0.95], "stroke": "$color", "stroke_width": 2}},
-  {"id": "dot", "use": "dot", "props": {"radius": 0.05, "fill": "$color", "y": 1.1}, "repeat": 3, "spread": {"x": [-1.8, -1.5]}},
-  {"id": "button", "use": "rect", "props": {"width": 2.0, "height": 0.5, "corner": 0.1, "stroke": "network", "fill": "panel", "y": -0.2}},
-  {"id": "label", "use": "text", "props": {"text": "$label", "size": 22, "y": -0.2}}
+  {"id": "frame", "use": "rect", "props": {"width": 5.0, "height": 3.4, "corner": 0.16, "fill": "#1E1F24", "stroke": "#3A3C44", "stroke_width": 3}},
+  {"id": "close", "use": "dot", "props": {"radius": 0.065, "fill": "#FF5F57", "x": -2.28, "y": 1.47}},
+  {"id": "minimize", "use": "dot", "props": {"radius": 0.065, "fill": "#FEBC2E", "x": -2.08, "y": 1.47}},
+  {"id": "zoom", "use": "dot", "props": {"radius": 0.065, "fill": "#28C840", "x": -1.88, "y": 1.47}},
+  {"id": "tab", "use": "rect", "props": {"width": 2.5, "height": 0.34, "corner": 0.08, "fill": "#2C2E35", "stroke": null, "x": -0.4, "y": 1.47}},
+  {"id": "tab_dot", "use": "dot", "props": {"radius": 0.045, "fill": "$color", "x": -1.5, "y": 1.47}},
+  {"id": "tab_title", "use": "text", "props": {"text": "$title", "size": 15, "fill": "#E6E6E6", "x": -0.35, "y": 1.47}},
+  {"id": "new_tab", "use": "text", "props": {"text": "+", "size": 22, "fill": "#8A8D96", "x": 1.1, "y": 1.47}},
+  {"id": "back", "use": "text", "props": {"text": "←", "size": 22, "fill": "#8A8D96", "x": -2.25, "y": 1.06}},
+  {"id": "forward", "use": "text", "props": {"text": "→", "size": 22, "fill": "#5A5D66", "x": -1.97, "y": 1.06}},
+  {"id": "reload", "use": "text", "props": {"text": "⟳", "size": 22, "fill": "#8A8D96", "x": -1.67, "y": 1.06}},
+  {"id": "address", "use": "rect", "props": {"width": 3.4, "height": 0.36, "corner": 0.18, "fill": "#2C2E35", "stroke": null, "x": 0.3, "y": 1.06}},
+  {"id": "shackle", "use": "circle", "props": {"radius": 0.045, "fill": null, "stroke": "#B8BBC2", "stroke_width": 2, "x": -1.2, "y": 1.09}},
+  {"id": "padlock", "use": "rect", "props": {"width": 0.12, "height": 0.09, "corner": 0.02, "fill": "#B8BBC2", "stroke": null, "x": -1.2, "y": 1.04}},
+  {"id": "url", "use": "mono", "props": {"text": "$url", "size": 14, "fill": "#E6E6E6", "x": 0.38, "y": 1.06}},
+  {"id": "underline", "use": "line", "props": {"start": [-1.25, 0.86], "end": [1.85, 0.86], "stroke": "$color", "stroke_width": 3}},
+  {"id": "avatar", "use": "circle", "props": {"radius": 0.13, "fill": "$color", "fill_opacity": 0.8, "stroke": null, "x": 2.3, "y": 1.06}},
+  {"id": "content", "use": "rect", "props": {"width": 4.8, "height": 2.45, "corner": 0.08, "fill": "$page", "stroke": null, "y": -0.4}},
+  {"id": "button", "use": "rect", "props": {"width": 1.9, "height": 0.56, "corner": 0.1, "fill": "$color", "stroke": "#1E1F24", "stroke_width": 3, "y": -0.4}},
+  {"id": "label", "use": "text", "props": {"text": "$label", "size": 24, "weight": "bold", "fill": "#1E1F24", "y": -0.4}}
  ],
  "note": ""
 }

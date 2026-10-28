@@ -1,11 +1,12 @@
 {
  "id": "computer",
- "description": "A desktop computer: screen on a stand.",
+ "description": "A desktop computer: a monitor on a stand.",
  "params": {"color": {"type": "color", "default": "hardware"}},
  "children": [
-  {"id": "screen", "use": "rect", "props": {"width": 1.2, "height": 0.8, "corner": 0.06, "stroke": "$color", "fill": "panel", "y": 0.2}},
-  {"id": "stand", "use": "line", "props": {"start": [0.0, -0.2], "end": [0.0, -0.4], "stroke": "$color"}},
-  {"id": "base", "use": "line", "props": {"start": [-0.3, -0.4], "end": [0.3, -0.4], "stroke": "$color"}}
+  {"id": "stand", "use": "rect", "props": {"width": 0.16, "height": 0.24, "fill": "$color", "stroke": null, "y": -0.42}},
+  {"id": "base", "use": "rect", "props": {"width": 0.6, "height": 0.09, "corner": 0.045, "fill": "$color", "stroke": null, "y": -0.55}},
+  {"id": "screen", "use": "rect", "props": {"width": 1.4, "height": 0.92, "corner": 0.1, "fill": "#232428", "stroke": "$color", "stroke_width": 4, "y": 0.2}},
+  {"id": "display", "use": "rect", "props": {"width": 1.18, "height": 0.7, "corner": 0.05, "fill": "#151A21", "stroke": null, "y": 0.2}}
  ],
  "note": ""
 }

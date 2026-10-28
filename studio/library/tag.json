@@ -1,0 +1,14 @@
+{
+ "id": "tag",
+ "description": "A highlighted value: monospace text in a dark box with a thick coloured outline. 0.9 × 0.5.",
+ "params": {
+  "text": {"type": "string", "default": "v3"},
+  "color": {"type": "color", "default": "#E8613C"},
+  "width": {"type": "number", "default": 0.9}
+ },
+ "children": [
+  {"id": "box", "use": "rect", "props": {"width": "$width", "height": 0.5, "corner": 0.08, "fill": "#3A2A25", "stroke": "$color", "stroke_width": 4}},
+  {"id": "label", "use": "mono", "props": {"text": "$text", "size": 30, "fill": "#F4F1EA"}}
+ ],
+ "note": ""
+}

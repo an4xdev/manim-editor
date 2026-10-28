@@ -100,12 +100,17 @@ the `studio-*` commands below.
 
 Primitives: `rect` (width, height, corner, fill, fill_opacity, stroke, stroke_width),
 `circle` (radius, …), `dot` (radius, fill), `line` / `arrow` (start, end, stroke,
-stroke_width, dashed / tip), `polygon` (points, fill, stroke), `path` (points, closed,
-dashed, smooth, stroke), `text` / `mono` (text, size, fill, weight), `image` / `svg` (file
+stroke_width, dashed / tip; an arrow is thick, 6, with a 0.3 filled tip by default),
+`polygon` (points, fill, stroke), `path` (points, closed, dashed, smooth, corner: radius of
+rounded joins, tip: a filled arrow tip at the end, stroke), `text` / `mono` (text, size, fill, weight), `image` / `svg` (file
 in `assets/`, height), `group` (children).
 
-Use a library element (`router`, `browser`, `packet`, `cursor`, `computer`, `server`) or one
-in the episode's `elements/` when the thing exists. When a thing appears in more than one
+Use a library element (`browser`, `card`, `code_card`, `badge`, `chip`, `tag`, `router`,
+`packet`, `cursor`, `computer`, `server`) or one in the episode's `elements/` when the thing
+exists. The look is flat and filled: dark rounded bodies (`#232428`) with a thick coloured
+outline (4), bold labels, filled arrow tips; build new elements the same way. Text is
+centred on its x, and `$param` substitutes whole values only, so layouts are fixed: resize
+an element with `scale`, not with width parameters. When a thing appears in more than one
 scene, or has parts that move on their own, make it an element in `elements/<id>.json`:
 
 ```json

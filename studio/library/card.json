@@ -1,0 +1,14 @@
+{
+ "id": "card",
+ "description": "A filled card with a bold title at the top, for code or text; put mono lines in as children. 2.8 × 3.4.",
+ "params": {
+  "title": {"type": "string", "default": "source"},
+  "fill": {"type": "color", "default": "#EDE4CC"},
+  "ink": {"type": "color", "default": "#1E1F24"}
+ },
+ "children": [
+  {"id": "body", "use": "rect", "props": {"width": 2.8, "height": 3.4, "corner": 0.12, "fill": "$fill", "stroke": null}},
+  {"id": "title", "use": "text", "props": {"text": "$title", "size": 30, "weight": "bold", "fill": "$ink", "y": 1.38}}
+ ],
+ "note": ""
+}
