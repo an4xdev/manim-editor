@@ -308,3 +308,21 @@ def test_waveform_playhead_lines_up_with_the_timeline(win, qtbot):
     with qtbot.waitSignal(wf.clicked) as sig:
         qtbot.mouseClick(wf, Qt.MouseButton.LeftButton, pos=QPoint(x, 30))
     assert abs(sig.args[0] - 3.0) < 0.02
+
+
+def test_second_click_selects_a_part_and_esc_goes_back(win, qtbot):
+    from studio.help import CONTROLS, ControlsDialog
+
+    win.set_time(5.0)
+    canvas = win.canvas
+    ev = win.s.evaluator()
+    part = next(p for p in ev.nodes if p.startswith("window."))
+    centre = canvas.screen_rect(canvas.node_box(ev, ev.state_at(5.0), part)).center()
+    for _ in range(2):
+        qtbot.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=centre.toPoint())
+    assert win.s.selection.element.startswith("window.")
+    assert "Esc selects window" in win.statusBar().currentMessage()
+    qtbot.keyClick(canvas, Qt.Key.Key_Escape)
+    assert win.s.selection.element == "window"
+    dlg = ControlsDialog(win)
+    assert dlg.table.rowCount() == len(CONTROLS) > 20

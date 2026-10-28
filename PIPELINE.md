@@ -35,6 +35,10 @@ voice waveform) with the beat panel beside it.
 - **Space** plays voice and canvas together; click or drag on the timeline to scrub.
 - Select words on the timeline, then **Pin to selected words** in the beat panel; drag a
   pin's edges to resize it; start/end/move buttons nudge it by one word.
+- **Help → Controls** (F1) lists every gesture and shortcut.
+- Click an element to select it; click it again to select the part under the cursor (e.g.
+  `window.frame`, shown in the status bar): a drag then moves only that part. Esc goes back
+  to the whole element.
 - Drag on the canvas to move, corner handles to scale, top handle to rotate (shift snaps to
   15°). With the playhead on a key it changes that key, elsewhere it adds one anchored to the
   word under the playhead; in 9:16 it goes into the key's `vertical` override.
@@ -54,6 +58,8 @@ voice waveform) with the beat panel beside it.
 - **Ask Claude** copies a ready prompt (draft from beats / apply the notes / review).
 - **Export** runs studio-render / studio-shorts / studio-build with the chosen quality; output
   goes to the Log tab.
+- The scene list marks `⚠ length` when the voice-over is more than 15% off its target in
+  `lector.md` (studio-tts prints the same warning).
 - Problems: **Help → Open log folder** has `studio.log` (actions, renders, errors, Qt
   warnings) and `crash.log` (hard crashes).
 - Every change is saved at once; Ctrl+Z undoes. When Claude changes a file the app reloads

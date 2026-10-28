@@ -372,6 +372,7 @@ class MainWindow(QMainWindow):
         v.addSeparator()
         v.addAction("Fit timeline", self.timeline.fit, "Ctrl+0")
         h = self.menuBar().addMenu("&Help")
+        h.addAction("Controls…", self.show_controls, QKeySequence(Qt.Key.Key_F1))
         h.addAction("Open log folder", self.open_logs)
         play = QAction("Play / pause", self)
         play.setShortcut(Qt.Key.Key_Space)
@@ -609,6 +610,9 @@ class MainWindow(QMainWindow):
             else ""
         )
         sel = self.s.selection.element or "nothing selected"
+        if "." in sel:
+            root = sel.split(".")[0]
+            sel += f" (a part of {root}: a drag moves only this part; Esc selects {root})"
         self.statusBar().showMessage(f"{self.s.scene}: {sel}{note}")
 
     # ------------------------------------------------------------ preview and processes
@@ -703,6 +707,11 @@ class MainWindow(QMainWindow):
     def open_media(self) -> None:
         self.s.episode.media.mkdir(exist_ok=True)
         open_folder(self.s.episode.media)
+
+    def show_controls(self) -> None:
+        from studio.help import ControlsDialog
+
+        ControlsDialog(self).exec()
 
     def open_logs(self) -> None:
         folder = logs.log_dir()

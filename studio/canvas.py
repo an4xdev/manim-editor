@@ -684,6 +684,10 @@ class Canvas(QWidget):
 
     def keyPressEvent(self, e: Any) -> None:
         sel = self.s.selection.element
+        if sel and "." in sel and e.key() == Qt.Key.Key_Escape:
+            root = sel.split(".")[0]
+            self.s.select(element=root, key=self.s.key_index_at(root, self.t))
+            return
         if sel and e.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right, Qt.Key.Key_Up, Qt.Key.Key_Down):
             step = 0.5 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 0.05
             v = self.current_values(sel)
