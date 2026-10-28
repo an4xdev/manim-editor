@@ -1,6 +1,7 @@
 """The app's log: a rotating `studio.log`, a `crash.log` for hard crashes (faulthandler),
 uncaught Python exceptions and Qt's own warnings, all in one place. The folder is the
-platform's app data folder (`logs/`), or `STUDIO_LOG_DIR` when set."""
+platform's app data folder (`logs/`), the folder chosen in Preferences, or `STUDIO_LOG_DIR`
+when set (in that order of precedence, last wins)."""
 
 from __future__ import annotations
 
@@ -21,14 +22,25 @@ log = logging.getLogger("studio")
 
 FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 _crash_file: TextIO | None = None
+_current: Path | None = None
 
 
-def log_dir() -> Path:
+def default_log_dir() -> Path:
+    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
+    return Path(base or Path.home()) / "Studio" / "logs"
+
+
+def log_dir(custom: str = "") -> Path:
+    """STUDIO_LOG_DIR, else the folder chosen in Preferences, else the default."""
     env = os.environ.get("STUDIO_LOG_DIR")
     if env:
         return Path(env)
-    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.GenericDataLocation)
-    return Path(base or Path.home()) / "Studio" / "logs"
+    return Path(custom).expanduser() if custom else default_log_dir()
+
+
+def current_dir() -> Path | None:
+    """The folder setup() is writing to (None before setup)."""
+    return _current
 
 
 class LogBridge(QObject):
@@ -79,10 +91,14 @@ def _thread_excepthook(args: threading.ExceptHookArgs) -> None:
 
 
 def setup(level: str = "INFO", directory: Path | None = None) -> Path:
-    """Configure logging once; returns the log folder."""
-    global _crash_file
+    """Configure logging, or move it to another folder; returns the log folder. Raises
+    OSError (and changes nothing) when the folder cannot be written."""
+    global _crash_file, _current
     folder = directory or log_dir()
     folder.mkdir(parents=True, exist_ok=True)
+    (folder / "studio.log").open("a", encoding="utf-8").close()
+    if _current is not None and _current != folder:
+        log.info(f"log folder -> {folder}")
     root = logging.getLogger()
     for h in list(root.handlers):
         if getattr(h, "_studio", False):
@@ -104,11 +120,15 @@ def setup(level: str = "INFO", directory: Path | None = None) -> Path:
         _crash_file.close()
     _crash_file = open(folder / "crash.log", "a", encoding="utf-8")  # noqa: SIM115
     faulthandler.enable(_crash_file, all_threads=True)
+    previous, _current = _current, folder
     sys.excepthook = _excepthook
     threading.excepthook = _thread_excepthook
     qInstallMessageHandler(_qt_message)
     from PySide6 import __version__ as pyside
 
+    if previous is not None:
+        log.info(f"log folder moved here from {previous}")
+        return folder
     log.info(
         f"start: Python {platform.python_version()}, PySide6 {pyside}, {platform.platform()}, "
         f"QT_QPA_PLATFORM={os.environ.get('QT_QPA_PLATFORM', '')}, "
@@ -133,7 +153,8 @@ def detach(handler: logging.Handler) -> None:
 
 def teardown() -> None:
     """Undo setup() (tests)."""
-    global _crash_file
+    global _crash_file, _current
+    _current = None
     root = logging.getLogger()
     for h in list(root.handlers):
         if getattr(h, "_studio", False):

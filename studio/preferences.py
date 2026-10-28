@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from PySide6.QtCore import QSettings
@@ -11,8 +12,12 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QDoubleSpinBox,
+    QFileDialog,
     QFormLayout,
+    QHBoxLayout,
     QLabel,
+    QLineEdit,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -27,6 +32,7 @@ DEFAULTS: dict[str, Any] = {
     "export_quality": "l",
     "wheel_needs_focus": True,
     "log_level": "INFO",
+    "log_dir": "",  # empty: the default folder
 }
 
 
@@ -76,6 +82,10 @@ class Prefs:
     def log_level(self) -> str:
         return str(self.get("log_level"))
 
+    @property
+    def log_dir(self) -> str:
+        return str(self.get("log_dir") or "")
+
 
 class PreferencesDialog(QDialog):
     def __init__(self, prefs: Prefs, parent: QWidget | None = None):
@@ -105,10 +115,22 @@ class PreferencesDialog(QDialog):
         self.level.addItems(LOG_LEVELS)
         self.level.setCurrentText(prefs.log_level)
         form.addRow("Log level", self.level)
-        where = QLabel(str(logs.log_dir()))
-        where.setObjectName("muted")
-        where.setWordWrap(True)
-        form.addRow("Log folder", where)
+        folder = QHBoxLayout()
+        self.log_dir = QLineEdit(prefs.log_dir)
+        self.log_dir.setPlaceholderText(str(logs.default_log_dir()))
+        folder.addWidget(self.log_dir, 1)
+        browse = QPushButton("Browse…")
+        browse.clicked.connect(self._browse)
+        folder.addWidget(browse)
+        default = QPushButton("Default")
+        default.clicked.connect(self.log_dir.clear)
+        folder.addWidget(default)
+        form.addRow("Log folder", folder)
+        if os.environ.get("STUDIO_LOG_DIR"):
+            env = QLabel(f"STUDIO_LOG_DIR is set: logs go to {os.environ['STUDIO_LOG_DIR']}")
+            env.setObjectName("muted")
+            env.setWordWrap(True)
+            form.addRow("", env)
         lay.addLayout(form)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
@@ -117,6 +139,12 @@ class PreferencesDialog(QDialog):
         buttons.rejected.connect(self.reject)
         lay.addWidget(buttons)
 
+    def _browse(self) -> None:
+        start = self.log_dir.text() or str(logs.default_log_dir())
+        path = QFileDialog.getExistingDirectory(self, "Log folder", start)
+        if path:
+            self.log_dir.setText(path)
+
     def accept(self) -> None:
         p = self.prefs
         p.set("auto_preview", self.auto_preview.isChecked())
@@ -124,4 +152,5 @@ class PreferencesDialog(QDialog):
         p.set("export_quality", self.quality.currentData())
         p.set("wheel_needs_focus", self.wheel.isChecked())
         p.set("log_level", self.level.currentText())
+        p.set("log_dir", self.log_dir.text().strip())
         super().accept()

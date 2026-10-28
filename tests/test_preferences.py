@@ -38,3 +38,10 @@ def test_bad_values_fall_back_to_defaults_or_are_clamped(tmp_path):
     assert p.preview_delay_s == DEFAULTS["preview_delay_s"]
     p.set("preview_delay_s", 0)
     assert p.preview_delay_s == 0.2
+
+
+def test_log_dir_round_trip_and_default(tmp_path):
+    p = prefs(tmp_path)
+    assert p.log_dir == ""
+    p.set("log_dir", str(tmp_path / "logs"))
+    assert p.log_dir == str(tmp_path / "logs")

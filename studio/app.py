@@ -714,7 +714,7 @@ class MainWindow(QMainWindow):
         ControlsDialog(self).exec()
 
     def open_logs(self) -> None:
-        folder = logs.log_dir()
+        folder = logs.current_dir() or logs.log_dir(self.prefs.log_dir)
         folder.mkdir(parents=True, exist_ok=True)
         open_folder(folder)
 
@@ -723,6 +723,16 @@ class MainWindow(QMainWindow):
         self.renderer.timer.setInterval(int(p.preview_delay_s * 1000))
         self.props.wheel_needs_focus = p.wheel_needs_focus
         logs.set_level(p.log_level)
+        folder = logs.log_dir(p.log_dir)
+        if logs.current_dir() is not None and folder != logs.current_dir():
+            try:
+                logs.setup(p.log_level, folder)
+            except OSError as e:
+                QMessageBox.warning(
+                    self,
+                    "Log folder",
+                    f"Cannot write logs to {folder}:\n{e}\n\nKeeping {logs.current_dir()}.",
+                )
         self.quality = p.export_quality
         self.quality_actions[self.quality].setChecked(True)
 
@@ -755,7 +765,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("episode", nargs="?", default=".")
     args = ap.parse_args(argv)
-    logs.setup(Prefs().log_level)
+    prefs = Prefs()
+    try:
+        logs.setup(prefs.log_level, logs.log_dir(prefs.log_dir))
+    except OSError:
+        logs.setup(prefs.log_level, logs.log_dir())
     # keep native windows from spreading to siblings (Wayland refuses their mouse grabs)
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontCreateNativeWidgetSiblings)
     app = QApplication.instance() or QApplication(sys.argv[:1])
