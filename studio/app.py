@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from studio import logs, theme
+from studio.bridge_server import BridgeServer
 from studio.canvas import Canvas
 from studio.elements import ElementEditor
 from studio.model import PRIMITIVES
@@ -137,6 +138,8 @@ class MainWindow(QMainWindow):
         if scenes:
             self.open_scene(scenes[0])
         QTimer.singleShot(0, self.timeline.fit)
+        # the MCP server's way into this window (app_* tools)
+        self.bridge = BridgeServer(self)
 
     # ------------------------------------------------------------ building
 
@@ -889,6 +892,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, e: Any) -> None:
         log.info("close window")
         logs.detach(self._log_handler)
+        self.bridge.close()
         self.player.stop()
         settings = QSettings("Studio", "Studio")
         settings.setValue("geometry", self.saveGeometry())

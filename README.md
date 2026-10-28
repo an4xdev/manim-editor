@@ -112,6 +112,19 @@ A scene document looks like this:
   | `check` | `studio-check` |
   | `render_still` | an exact Manim frame, returned as an image |
   | `render` | `studio-render`, returns the output paths |
+  | `add_element`, `update_element`, `delete_element`, `make_element` | instances on the scene |
+  | `set_key`, `move_key`, `delete_key` | keys (at seconds or an anchor; 9:16 overrides) |
+  | `add_action`, `add_sound`, `set_camera_key`, `update_item`, `delete_item` | actions, sounds, camera keys |
+  | `update_scene`, `new_thumbnail_doc` | formats, captions, duration, note; a blank thumbnail |
+  | `add_beat`, `delete_beat`, `move_beat`, `reword_beat`, `nudge_pin` | beats as in the Beats panel |
+  | `scene_state`, `list_elements`, `get_notes`, `ask_claude_prompt` | reading |
+  | `list_backups`, `restore_backup` | the app's automatic backups |
+  | `generate_audio`, `render_shorts`, `build`, `render_thumbnails` | the Export menu's tools |
+  | `app_launch`, `app_status`, `app_open`, `app_seek`, `app_play`, `app_view`, `app_select`, `app_undo`, `app_resolve_conflict`, `app_preview`, `app_still`, `app_screenshot`, `app_log` | the running window |
+
+  Claude Code starts the server itself (stdio) when it opens the repository; it does not start
+  with the app. The `app_*` tools reach a Studio window open on the same episode through a
+  local port it writes to `media/studio/app.json`; `app_launch` opens one.
 
   To use it elsewhere: `claude mcp add studio -- uv --directory /path/to/manim-editor run studio-mcp`.
 - **In the app**, "Ask Claude" copies a ready prompt (draft the scene from its beats, apply
@@ -141,8 +154,9 @@ studio/
 ├── episode.py  model.py  anchors.py  evaluate.py   files, documents, timing, interpolation
 ├── manim_scene.py  render.py  shorts.py  build.py  Manim backend and export
 ├── check.py  tts.py  subtitles.py  mcp_server.py   tools
+├── edits.py  bridge.py                             editor operations; the way into the app
 ├── app.py  session.py  canvas.py  timeline.py      the desktop app
-├── properties.py  preview.py  elements.py  theme.py
+├── properties.py  preview.py  elements.py  theme.py  bridge_server.py
 ├── schema/   library/
 demo/         a small episode used by the tests
 tests/        pytest

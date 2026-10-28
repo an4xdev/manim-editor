@@ -385,3 +385,50 @@ def test_switching_scenes_keeps_the_list_items(win):
     assert win.scene_list.currentItem().data(Qt.ItemDataRole.UserRole) == "S02"
     assert win.scene_list.currentItem().font().bold()
     assert not win.scene_list.item(0).font().bold()
+
+
+def test_bridge_drives_the_window(win, qtbot, demo):
+    import threading
+
+    from studio import bridge
+
+    def call(cmd, **args):
+        out = {}
+
+        def run():
+            try:
+                out["result"] = bridge.call(demo, cmd, timeout=10, **args)
+            except Exception as e:  # noqa: BLE001
+                out["error"] = e
+
+        threading.Thread(target=run).start()
+        qtbot.waitUntil(lambda: bool(out), timeout=10000)
+        if "error" in out:
+            raise out["error"]
+        return out["result"]
+
+    assert bridge.connection_file(demo).exists()
+    st = call("status")
+    assert st["scene"] == "S01" and st["format"] == "horizontal" and st["view"] == "canvas"
+    assert call("open", scene="S02")["scene"] == "S02" and win.s.scene == "S02"
+    assert call("seek", seconds=2.5)["seconds"] == 2.5 and win.timeline.t == 2.5
+    st = call("view", format="vertical", view="split", guides=False)
+    assert (st["format"], st["view"], st["guides"]) == ("vertical", "split", False)
+    call("select", element="pc")
+    assert win.s.selection.element == "pc"
+    win.s.edit("Add", lambda: win.s.doc["elements"].append({"id": "r", "use": "rect"}))
+    assert call("status")["undo"] == "Add"
+    call("undo")
+    assert all(e["id"] != "r" for e in win.s.doc["elements"])
+    assert call("undo", redo=True)["undo"] == "Add"
+    png = call("screenshot", part="canvas")
+    assert (
+        png.endswith("canvas.png")
+        and (demo / "media" / "studio" / "screens" / "canvas.png").exists()
+    )
+    assert isinstance(call("log", lines=5), list)
+    assert "Scene: S02" in call("prompt", kind="review")
+    with pytest.raises(ValueError, match="no scene"):
+        call("open", scene="S09")
+    win.close()
+    assert not bridge.connection_file(demo).exists()
