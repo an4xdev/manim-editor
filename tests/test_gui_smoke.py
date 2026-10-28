@@ -333,3 +333,31 @@ def test_save_indicator(win):
     assert win.save_label.text().startswith("Saved ")
     win.s.conflict.emit("test")
     assert "not saved" in win.save_label.text()
+
+
+def test_thumbnails_in_the_app(win, qtbot, demo, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    assert [win.thumb_list.item(i).text() for i in range(win.thumb_list.count())] == ["main"]
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("cover", True))
+    win.new_thumbnail()
+    assert win.s.scene == "cover" and (demo / "thumbnails" / "cover.json").exists()
+    assert win.thumb_list.currentItem().text() == "cover"
+    assert win.scene_list.currentRow() == -1
+    assert not win.dock_timeline.widget().isEnabled()
+    win.seek(3.0)
+    assert win.timeline.t == 0.0
+    animations = (demo / "animations.md").read_text()
+    win.add_element("text")
+    canvas = win.canvas
+    ev = win.s.evaluator()
+    start = canvas.screen_rect(canvas.node_box(ev, ev.state_at(0.0), "text")).center()
+    qtbot.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
+    canvas.mouseMoveEvent(_move_event(start + QPointF(60, 0)))
+    qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=(start + QPointF(60, 0)).toPoint())
+    doc = json.loads((demo / "thumbnails" / "cover.json").read_text())
+    assert doc["elements"][0]["props"]["x"] > 0.5
+    assert (demo / "animations.md").read_text() == animations
+    assert "Thumbnail: cover" in win.s.ask_claude_prompt()
+    win.scene_list.setCurrentRow(0)
+    assert win.s.scene == "S01" and win.dock_timeline.widget().isEnabled()

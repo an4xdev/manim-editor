@@ -41,6 +41,8 @@ def prompt_for(session: Any, kind: str = "auto") -> str:
     has_scene = ep.scene_path(scene).exists() and bool(doc.get("elements"))
     if kind == "auto":
         kind = "notes" if notes and has_scene else ("draft" if not has_scene else "review")
+    if session.is_thumbnail:
+        return _thumbnail_prompt(session, kind, notes)
     where = f"Episode folder: {ep.root}. Scene: {scene}."
     loop = (
         f"Use the studio-scene skill. When done, run `uv run studio-check {ep.root} {scene}` until it "
@@ -70,3 +72,33 @@ def prompt_for(session: Any, kind: str = "auto") -> str:
             f"what that diff calls for."
         )
     return f"{where}{focus}\n\n{body}\n\n{loop}\n"
+
+
+def _thumbnail_prompt(session: Any, kind: str, notes: list[str]) -> str:
+    ep, thumb, doc = session.episode, session.scene, session.doc
+    path = f"thumbnails/{thumb}.json"
+    if kind == "auto":
+        kind = "notes" if notes else ("draft" if not doc.get("elements") else "review")
+    where = f"Episode folder: {ep.root}. Thumbnail: {thumb} ({path})."
+    if kind == "draft":
+        body = (
+            f"Lay out {path}: a video thumbnail for this episode in the scene format (one frame, "
+            f"no tracks other than keys at 0 s for 9:16 overrides, no actions), built from the "
+            f"episode's elements, text and arrows in style.json's colours. A short, large title; "
+            f"readable at 320x180."
+        )
+    elif kind == "notes":
+        body = f"Apply the notes in {path} and clear each note you have applied:\n" + "\n".join(
+            f"- {n}" for n in notes
+        )
+    else:
+        body = (
+            f"Review {path}: is it readable at 320x180, does it match the film's look, does "
+            f"everything sit inside the frame in each of its formats?"
+        )
+    loop = (
+        f"Use the studio-scene skill (Thumbnails). When done, run `uv run studio-check {ep.root} "
+        f"{thumb}` until it prints nothing, then `uv run studio-thumbnail {ep.root} {thumb}` and "
+        f"look at the PNGs; commit the thumbnail."
+    )
+    return f"{where}\n\n{body}\n\n{loop}\n"
