@@ -38,15 +38,24 @@ voice waveform) with the beat panel beside it.
 - Drag on the canvas to move, corner handles to scale, top handle to rotate (shift snaps to
   15°). With the playhead on a key it changes that key, elsewhere it adds one anchored to the
   word under the playhead; in 9:16 it goes into the key's `vertical` override.
+- Click a key's diamond on the timeline to select it and put the playhead on it, then drag
+  on the canvas to change that key.
 - Double-click an element row on the timeline to add a key; Delete removes the selected key,
   action or sound. Keys snap to word starts and beat edges.
-- **Preview** / **Split** shows the Manim `-ql` render (re-rendered 2 s after a change,
-  cached in `media/studio/preview/`); the camera button renders a still at the playhead.
+- **Preview** / **Split** shows the Manim `-ql` render (cached in `media/studio/preview/`;
+  re-rendered 2 s after a change while auto preview is on, otherwise only with **Render
+  preview**); the camera button renders a still at the playhead.
+- Properties: the wheel changes a field only when it has focus; the padlock makes the panel
+  read-only; ↶ next to a field you changed puts its previous value back.
+- **Edit → Preferences…** (Ctrl+,): auto preview and its delay, export quality, wheel needs
+  focus, log level.
 - **Element** opens the element editor; shift-click several elements and use the group
   button to make an element from the selection.
 - **Ask Claude** copies a ready prompt (draft from beats / apply the notes / review).
 - **Export** runs studio-render / studio-shorts / studio-build with the chosen quality; output
   goes to the Log tab.
+- Problems: **Help → Open log folder** has `studio.log` (actions, renders, errors, Qt
+  warnings) and `crash.log` (hard crashes).
 - Every change is saved at once; Ctrl+Z undoes. When Claude changes a file the app reloads
   it; if you were in the middle of an edit, a red banner asks: keep mine / take disk.
 

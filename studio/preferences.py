@@ -1,0 +1,127 @@
+"""Edit → Preferences…: the app's options, kept in QSettings("Studio", "Studio")."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from PySide6.QtCore import QSettings
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
+
+from studio import logs
+from studio.render import QUALITIES
+
+LOG_LEVELS = ["DEBUG", "INFO", "WARNING", "ERROR"]
+DEFAULTS: dict[str, Any] = {
+    "auto_preview": True,
+    "preview_delay_s": 2.0,
+    "export_quality": "l",
+    "wheel_needs_focus": True,
+    "log_level": "INFO",
+}
+
+
+class Prefs:
+    """Typed access to the stored options; a missing or bad value falls back to its default."""
+
+    def __init__(self, settings: QSettings | None = None):
+        self.settings = settings or QSettings("Studio", "Studio")
+
+    def get(self, name: str) -> Any:
+        default = DEFAULTS[name]
+        raw = self.settings.value(f"prefs/{name}", default)
+        try:
+            if isinstance(default, bool):
+                return raw if isinstance(raw, bool) else str(raw).lower() in ("true", "1")
+            if isinstance(default, float):
+                return float(str(raw))
+            value = str(raw)
+        except (TypeError, ValueError):
+            return default
+        if name == "export_quality" and value not in QUALITIES:
+            return default
+        if name == "log_level" and value not in LOG_LEVELS:
+            return default
+        return value
+
+    def set(self, name: str, value: Any) -> None:
+        self.settings.setValue(f"prefs/{name}", value)
+
+    @property
+    def auto_preview(self) -> bool:
+        return bool(self.get("auto_preview"))
+
+    @property
+    def preview_delay_s(self) -> float:
+        return min(max(float(self.get("preview_delay_s")), 0.2), 60.0)
+
+    @property
+    def export_quality(self) -> str:
+        return str(self.get("export_quality"))
+
+    @property
+    def wheel_needs_focus(self) -> bool:
+        return bool(self.get("wheel_needs_focus"))
+
+    @property
+    def log_level(self) -> str:
+        return str(self.get("log_level"))
+
+
+class PreferencesDialog(QDialog):
+    def __init__(self, prefs: Prefs, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.prefs = prefs
+        self.setWindowTitle("Preferences")
+        lay = QVBoxLayout(self)
+        form = QFormLayout()
+        self.auto_preview = QCheckBox("render the -ql preview after each change")
+        self.auto_preview.setChecked(prefs.auto_preview)
+        form.addRow("Preview", self.auto_preview)
+        self.delay = QDoubleSpinBox()
+        self.delay.setRange(0.2, 60)
+        self.delay.setSingleStep(0.5)
+        self.delay.setSuffix(" s")
+        self.delay.setValue(prefs.preview_delay_s)
+        form.addRow("Preview delay", self.delay)
+        self.quality = QComboBox()
+        for q, name in QUALITIES.items():
+            self.quality.addItem(f"{q} — {name}", q)
+        self.quality.setCurrentIndex(list(QUALITIES).index(prefs.export_quality))
+        form.addRow("Export quality", self.quality)
+        self.wheel = QCheckBox("the mouse wheel changes a field only when it has focus")
+        self.wheel.setChecked(prefs.wheel_needs_focus)
+        form.addRow("Fields", self.wheel)
+        self.level = QComboBox()
+        self.level.addItems(LOG_LEVELS)
+        self.level.setCurrentText(prefs.log_level)
+        form.addRow("Log level", self.level)
+        where = QLabel(str(logs.log_dir()))
+        where.setObjectName("muted")
+        where.setWordWrap(True)
+        form.addRow("Log folder", where)
+        lay.addLayout(form)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        lay.addWidget(buttons)
+
+    def accept(self) -> None:
+        p = self.prefs
+        p.set("auto_preview", self.auto_preview.isChecked())
+        p.set("preview_delay_s", round(self.delay.value(), 2))
+        p.set("export_quality", self.quality.currentData())
+        p.set("wheel_needs_focus", self.wheel.isChecked())
+        p.set("log_level", self.level.currentText())
+        super().accept()

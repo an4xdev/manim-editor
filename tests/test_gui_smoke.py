@@ -140,3 +140,152 @@ def _move_event(pos):
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
     )
+
+
+def test_preview_has_no_native_windows_and_shows_video_frames(win, qtbot, tmp_path):
+    import shutil
+    import subprocess
+
+    from PySide6.QtWidgets import QWidget
+
+    native = [
+        w for w in win.findChildren(QWidget) if w.testAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+    ]
+    assert native == []
+    if shutil.which("ffmpeg") is None or win.preview.player is None:
+        pytest.skip("no ffmpeg or no Qt multimedia")
+    mp4 = tmp_path / "clip.mp4"
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=d=1:s=160x90:r=15"]
+        + ["-pix_fmt", "yuv420p", str(mp4)],
+        check=True,
+    )
+    win.preview.show_video(str(mp4))
+    win.preview.seek(0.5)
+    qtbot.waitUntil(
+        lambda: win.preview._pix is not None and not win.preview._pix.isNull(), timeout=5000
+    )
+    assert win.preview.stack.currentWidget() is win.preview.image
+
+
+def test_clicking_a_key_puts_the_playhead_on_it_so_the_canvas_edits_that_key(win, qtbot, demo):
+    tl = win.timeline
+    win.set_time(0.0)
+    row = next(r for r in tl.rows() if r.kind == "element" and r.target == "timer")
+    key_t = tl.resolve(win.s.track("timer")["keys"][0]["at"])
+    tl.fit()
+    pos = QPointF(tl.x_of(key_t), row.y + row.h / 2).toPoint()
+    qtbot.mousePress(tl, Qt.MouseButton.LeftButton, pos=pos)
+    qtbot.mouseRelease(tl, Qt.MouseButton.LeftButton, pos=pos)
+    assert win.s.selection.key == 0
+    assert abs(win.canvas.t - key_t) < 1e-6
+    canvas = win.canvas
+    ev = win.s.evaluator()
+    start = canvas.screen_rect(canvas.node_box(ev, ev.state_at(key_t), "timer")).center()
+    qtbot.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
+    canvas.mouseMoveEvent(_move_event(start + QPointF(40, 0)))
+    qtbot.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=(start + QPointF(40, 0)).toPoint())
+    keys = next(t for t in scene_json(demo)["tracks"] if t["target"] == "timer")["keys"]
+    assert len(keys) == 1
+
+
+def _prop_box(win, name):
+    from PySide6.QtWidgets import QAbstractSpinBox, QWidget
+
+    row = win.props.widget().findChild(QWidget, f"field_{name}")
+    return row, row.findChild(QAbstractSpinBox)
+
+
+def test_wheel_changes_a_field_only_when_it_has_focus(win, qtbot):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+
+    win.s.select(element="timer")
+    _, box = _prop_box(win, "x")
+    before = box.value()
+
+    def wheel():
+        ev = QWheelEvent(
+            QPointF(5, 5),
+            QPointF(box.mapToGlobal(QPoint(5, 5))),
+            QPoint(0, 0),
+            QPoint(0, 120),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        QApplication.sendEvent(box, ev)
+
+    win.canvas.setFocus()
+    wheel()
+    assert box.value() == before
+    box.setFocus()
+    qtbot.waitUntil(box.hasFocus, timeout=1000)
+    wheel()
+    assert box.value() != before
+
+
+def test_lock_makes_the_properties_read_only(win):
+    win.s.select(element="timer")
+    try:
+        win.props.lock_button.setChecked(True)
+        _, box = _prop_box(win, "x")
+        assert not box.isEnabled()
+        win.props.lock_button.setChecked(False)
+        _, box = _prop_box(win, "x")
+        assert box.isEnabled()
+    finally:
+        win.props.set_locked(False)
+
+
+def test_revert_button_puts_back_the_previous_value(win, demo):
+    from PySide6.QtWidgets import QToolButton
+
+    win.s.select(element="timer")
+    _, box = _prop_box(win, "opacity")
+    assert box.value() == 1.0
+    box.setValue(0.25)
+    box.editingFinished.emit()
+    inst = next(e for e in scene_json(demo)["elements"] if e["id"] == "timer")
+    assert inst["props"]["opacity"] == 0.25
+    row, _ = _prop_box(win, "opacity")
+    revert = row.findChild(QToolButton, "revert")
+    assert revert is not None and "0.25" not in revert.toolTip()
+    revert.click()
+    inst = next(e for e in scene_json(demo)["elements"] if e["id"] == "timer")
+    assert inst["props"]["opacity"] == 1.0
+    win.s.undo.undo()  # the revert is an ordinary undoable edit
+    inst = next(e for e in scene_json(demo)["elements"] if e["id"] == "timer")
+    assert inst["props"]["opacity"] == 0.25
+
+
+def test_auto_preview_off_never_starts_a_render(win, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    from studio.preferences import Prefs
+
+    win.prefs = Prefs(QSettings(str(tmp_path / "studio.ini"), QSettings.Format.IniFormat))
+    win.prefs.set("auto_preview", False)
+    win.apply_prefs()
+    win.view_group.button(2).click()
+    win.s.edit("move", lambda: win.canvas._apply("timer", {"x": 0.5, "y": -1.0}))
+    assert win.renderer.pending is None and win.renderer.proc is None
+    assert "Render preview" in win.preview.status.text()
+
+
+def test_preferences_dialog_writes_the_settings(win, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    from studio.preferences import PreferencesDialog, Prefs
+
+    prefs = Prefs(QSettings(str(tmp_path / "studio.ini"), QSettings.Format.IniFormat))
+    dlg = PreferencesDialog(prefs, win)
+    dlg.auto_preview.setChecked(False)
+    dlg.delay.setValue(4.0)
+    dlg.quality.setCurrentIndex(2)
+    dlg.accept()
+    assert prefs.auto_preview is False
+    assert prefs.preview_delay_s == 4.0
+    assert prefs.export_quality == "h"

@@ -8,13 +8,21 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QLabel, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from studio import theme
 from studio.episode import Episode
@@ -22,6 +30,8 @@ from studio.model import Library, Node, expand_scene
 from studio.render import SCENE_FILE, python_exe
 
 DEBOUNCE_MS = 2000
+
+log = logging.getLogger("studio.preview")
 
 
 def used_elements(doc: dict, lib: Library) -> list[str]:
@@ -74,6 +84,18 @@ class PreviewRenderer(QObject):
         self.timer.setInterval(DEBOUNCE_MS)
         self.timer.timeout.connect(self._start_pending)
         self._current: tuple | None = None
+
+    def cached(
+        self, ep: Episode, scene: str, doc: dict, fmt: str, lib: Library | None = None
+    ) -> str | None:
+        """The rendered preview for this exact state, if there is one."""
+        out = (
+            ep.media
+            / "studio"
+            / "preview"
+            / f"{scene}_{fmt}_{cache_key(ep, scene, doc, fmt, lib)}.mp4"
+        )
+        return str(out) if out.exists() else None
 
     def request(
         self,
@@ -144,6 +166,7 @@ class PreviewRenderer(QObject):
             args.append("-s")
         args += [str(SCENE_FILE), "JsonScene"]
         self.started.emit(f"{'still' if kind == 'still' else 'preview'} {scene} ({fmt})")
+        log.info(f"render {kind} {scene} ({fmt}) -> {out.name}")
         self.proc.start(python_exe(), args)
 
     def _read(self) -> None:
@@ -155,6 +178,10 @@ class PreviewRenderer(QObject):
 
     def _finished(self, code: int, _status: Any) -> None:
         kind, ep, scene, fmt, out, t = self._current or (None,) * 6
+        log.log(
+            logging.INFO if code == 0 else logging.WARNING,
+            f"render {kind} {scene} ({fmt}) finished with exit code {code}",
+        )
         tmp = out.parent / f"tmp_{scene}_{fmt}_{kind}" if out else None
         if code == 0 and tmp is not None:
             pattern = "*.png" if kind == "still" else "*.mp4"
@@ -179,15 +206,33 @@ class PreviewRenderer(QObject):
 
 
 class PreviewPanel(QWidget):
-    """The -ql render, synced to the playhead; a still replaces it until the next render."""
+    """The -ql render, synced to the playhead; a still replaces it until the next render.
+
+    Video frames go through a QVideoSink into a plain QLabel: QVideoWidget embeds a native
+    window, which on Wayland turns its siblings (the canvas) native too and breaks their
+    mouse grabs ("This plugin supports grabbing the mouse only for popup windows")."""
+
+    render_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setObjectName("panel")
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(2)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(6, 2, 6, 0)
+        self.status = QLabel("")
+        self.status.setObjectName("muted")
+        bar.addWidget(self.status, 1)
+        self.render_button = QPushButton("Render preview")
+        self.render_button.setIcon(theme.icon("refresh"))
+        self.render_button.setToolTip("Render the Manim -ql preview of the current state")
+        self.render_button.clicked.connect(self.render_requested)
+        bar.addWidget(self.render_button)
+        lay.addLayout(bar)
         self.stack = QStackedWidget()
-        self.label = QLabel("Manim -ql preview: renders 2 s after each change")
+        self.label = QLabel("Manim -ql preview: press Render preview")
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label.setObjectName("muted")
         self.label.setStyleSheet(f"background: {theme.TOKENS['bg']};")
@@ -197,32 +242,47 @@ class PreviewPanel(QWidget):
         self.stack.addWidget(self.label)
         self.stack.addWidget(self.image)
         self.player: Any = None
-        self.video: Any = None
+        self.sink: Any = None
         try:
-            from PySide6.QtMultimedia import QMediaPlayer
-            from PySide6.QtMultimediaWidgets import QVideoWidget
+            from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
 
-            self.video = QVideoWidget()
             self.player = QMediaPlayer(self)
-            self.player.setVideoOutput(self.video)
-            self.stack.addWidget(self.video)
+            self.sink = QVideoSink(self)
+            self.player.setVideoSink(self.sink)
+            self.sink.videoFrameChanged.connect(self._frame)
+            self.player.errorOccurred.connect(lambda _e, msg: log.warning(f"preview player: {msg}"))
         except Exception:
-            pass
+            log.exception("no video playback for the preview")
+            self.player = None
         lay.addWidget(self.stack)
         self.path: str | None = None
         self._pix: QPixmap | None = None
+        self._showing_video = False
 
     def show_video(self, path: str) -> None:
         self.path = path
+        self.set_stale(False)
         if self.player is None:
             self.label.setText(f"Rendered: {Path(path).name}")
             self.stack.setCurrentWidget(self.label)
             return
+        self._showing_video = True
         self.player.setSource(QUrl.fromLocalFile(path))
         self.player.pause()
-        self.stack.setCurrentWidget(self.video)
+        self.stack.setCurrentWidget(self.image)
+
+    def _frame(self, frame: Any) -> None:
+        if not self._showing_video or not frame.isValid():
+            return
+        img = frame.toImage()
+        if not img.isNull():
+            self._pix = QPixmap.fromImage(img)
+            self._fit()
 
     def show_still(self, path: str) -> None:
+        self._showing_video = False
+        if self.player is not None:
+            self.player.pause()
         self._pix = QPixmap(path)
         self._fit()
         self.stack.setCurrentWidget(self.image)
@@ -241,11 +301,11 @@ class PreviewPanel(QWidget):
         self._fit()
 
     def seek(self, t: float) -> None:
-        if self.player is not None and self.path:
+        if self.player is not None and self.path and self._showing_video:
             self.player.setPosition(int(t * 1000))
 
     def play(self, t: float) -> None:
-        if self.player is not None and self.path and self.stack.currentWidget() is self.video:
+        if self.player is not None and self.path and self._showing_video:
             self.player.setPosition(int(t * 1000))
             self.player.play()
 
@@ -254,5 +314,10 @@ class PreviewPanel(QWidget):
             self.player.pause()
 
     def message(self, text: str) -> None:
+        self.status.setText(text)
         if self.stack.currentWidget() is self.label:
             self.label.setText(text)
+
+    def set_stale(self, stale: bool) -> None:
+        """Show whether the picture matches the scene as it is now."""
+        self.status.setText("Out of date — press Render preview" if stale else "")

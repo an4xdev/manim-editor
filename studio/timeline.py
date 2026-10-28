@@ -443,6 +443,7 @@ class TimelineView(QWidget):
             k = self._hit_key(r, x)
             if k is not None:
                 self.s.select(element=r.target, key=k)
+                self._go_to((self.s.track(r.target) or {})["keys"][k]["at"])
                 self.drag = Drag("key", target=r.target, index=k, before=self.s.begin())
                 return
             a = self._hit_action(r, x)
@@ -459,6 +460,7 @@ class TimelineView(QWidget):
                 t = self.resolve(k["at"])
                 if t is not None and abs(self.x_of(t) - x) <= 7:
                     self.s.select(camera_key=i)
+                    self._go_to(k["at"])
                     self.drag = Drag("camera", index=i, before=self.s.begin())
                     return
         if r.kind == "audio":
@@ -487,6 +489,13 @@ class TimelineView(QWidget):
             if x0 < x < x1:
                 return int(n_str), "body"
         return None
+
+    def _go_to(self, at: Any) -> None:
+        """Put the playhead on a key, so the canvas edits that key."""
+        t = self.resolve(at)
+        if t is not None:
+            self.set_playhead(t)
+            self.playhead_moved.emit(self.t)
 
     def _scrub(self, x: float) -> None:
         self.set_playhead(self.t_of(x))

@@ -365,11 +365,22 @@ its animations and the timing are unchanged.
   - stale pins flagged on the beat, with their old quoted words.
 - **Properties**: the selected element's props and the selected key's values and ease,
   plus `note` fields.
-- **Preview**: after each save, debounced 2 s, a `QProcess` renders the scene with
+- **Preview**: after each save, debounced 2 s (both switchable in Preferences; with auto
+  preview off only the "Render preview" button renders, view buttons never do), a
+  `QProcess` renders the scene with
   `manim -ql` into `<episode>/media/studio/` (cache keyed by a hash of the scene, the
   elements it uses, `style.json`, the pins and the audio json). The player shows it
   synced to the playhead. A "Still at playhead" button renders one frame (`manim -s` with the
   scene cut at t) for a fast exact look. Render errors and "late" warnings go to a log panel.
+  Video frames are drawn through a `QVideoSink` into a label, never a `QVideoWidget` (its
+  native window breaks canvas drags on Wayland).
+- **Properties safety**: the wheel edits a field only when it has focus, a padlock makes the
+  panel read-only, a changed field offers ↶ to put back its previous value (an undoable edit).
+- **Preferences** (Edit → Preferences…, `QSettings`): auto preview, preview delay, export
+  quality, wheel needs focus, log level.
+- **Logs**: `studio.log` (rotating) and `crash.log` (faulthandler) in the app data folder
+  (`STUDIO_LOG_DIR` overrides); uncaught exceptions and Qt warnings go there, warnings also
+  to the Log panel; Help → Open log folder.
 - **Files are the state**: autosave each change (atomic write), `QUndoStack` for undo,
   `QFileSystemWatcher` reloads a file Claude changed. If the author has unsaved edits to
   that scene, show a red banner: keep mine / take disk. Never merge silently.
