@@ -22,6 +22,16 @@ def test_problems_are_reported(demo, capsys):
     assert "overruns beat 1" in out
 
 
+def test_offscreen_skips_the_frame_check(demo, capsys):
+    p = demo / "scenes" / "S02.json"
+    doc = json.loads(p.read_text())
+    doc["elements"][0]["props"]["x"] = -7.5
+    doc["elements"][0]["offscreen"] = True
+    p.write_text(json.dumps(doc))
+    main([str(demo), "S02"])
+    assert "pc is partly outside" not in capsys.readouterr().out
+
+
 def test_check_covers_thumbnails(demo, capsys):
     import json as _json
 

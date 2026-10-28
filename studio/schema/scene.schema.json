@@ -53,6 +53,7 @@
     "children": {"type": "array", "items": {"$ref": "#/$defs/instance"}},
     "repeat": {"type": ["integer", "string"]},
     "spread": {"type": "object"},
+    "offscreen": {"type": "boolean", "description": "leaves the frame on purpose (e.g. a strip under masks): no frame check"},
     "note": {"type": "string"}
    }
   },

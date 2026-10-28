@@ -75,6 +75,8 @@ the `studio-*` commands below.
 - Units are Manim's: origin at the centre, y up, the frame is 8 high; 16:9 is 14.222 wide,
   9:16 is 4.5 wide. Keep clear of the caption line at the bottom of 16:9 (y < −3.0) and, in
   9:16, of the title area (y > 2.67) and the caption area (y < −2.13). `studio-check` tells you.
+  An element that leaves the frame on purpose (a long strip scrolling under masks, a zoom
+  that grows past the edges) gets `"offscreen": true` on its instance: no frame check for it.
 - JSON is written with `indent=1`, keys in schema order, `ensure_ascii=False`. The app
   rewrites files in that form; write them the same way so diffs stay small.
 - **Anchors** (`at`): `{"seconds": 1.2}`, `{"word": 14}` (index into the scene's words),

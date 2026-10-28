@@ -101,7 +101,7 @@ SCENE_KEY_ORDER = [
     "captions",
     "note",
 ]
-INSTANCE_KEY_ORDER = ["id", "use", "props", "repeat", "spread", "children", "note"]
+INSTANCE_KEY_ORDER = ["id", "use", "props", "repeat", "spread", "children", "offscreen", "note"]
 KEY_ORDER = [
     "at",
     "x",

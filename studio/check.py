@@ -165,6 +165,7 @@ def check_layout(
     frame only)."""
     problems = []
     seen: set[tuple] = set()
+    offscreen = {i["id"] for i in doc.get("elements", []) if i.get("offscreen")}
     steps = 0 if thumbnail else max(1, math.ceil((ev.duration or 1.0) / SAMPLE_STEP))
     for fmt in FORMATS:
         if fmt == "vertical" and "vertical" not in doc.get("formats", ["horizontal"]):
@@ -175,7 +176,11 @@ def check_layout(
             state = ev.state_at(t, fmt)
             frame = frame_box(fmt)  # camera moves crop on purpose
             for el, box in node_boxes(ev, state).items():
-                if not inside(box, frame, TOLERANCE) and (el, fmt, "frame") not in seen:
+                if (
+                    el not in offscreen
+                    and not inside(box, frame, TOLERANCE)
+                    and (el, fmt, "frame") not in seen
+                ):
                     seen.add((el, fmt, "frame"))
                     problems.append(f"{scene}: {el} is partly outside the {fmt} frame at {t:.2f} s")
                 for name, zone in fmt_zones:
