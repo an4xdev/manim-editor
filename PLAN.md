@@ -73,6 +73,9 @@ studio/                       repository root
 │   ├── build.py              `studio-build <episode> [-q l] [--cta "..."]`: missing audio + film + clips
 │   ├── check.py              `studio-check <episode> [S01 ...] [--stills]`: validation for Claude
 │   ├── mcp_server.py         `studio-mcp`: MCP server (stdio) with typed tools for Claude
+│   ├── edits.py              the editor's operations on a document and its beats, without Qt
+│   ├── bridge.py             the MCP server's way into a running window (client, no Qt)
+│   ├── bridge_server.py      the window's side: a local TCP server for the app_* tools
 │   ├── app.py                `studio <episode>`: the desktop app
 │   ├── canvas.py             Qt drawing of state_at(); selection, drag, handles
 │   ├── theme.py              colour tokens, QSS, icons (see *Look and feel*)
@@ -517,6 +520,26 @@ renders them; the MCP server has `list_thumbnails` and `render_thumbnail`, and `
   stable formatting, returns the check problems), `set_beats` (pins renumbered), `pin_beat`,
   `set_note`, `get_element`, `save_element`, `check`, `render_still` (returns the frame as an
   image), `render`. Claude still changes the episode's files; the app still makes no AI calls.
+- Every operation of the editor is a tool too, on the same code (`edits.py`, which the app's
+  `Session` wraps in undoable edits): `add_element`, `update_element` (props, note),
+  `delete_element`, `make_element`; `set_key` (values at `seconds` or an anchor `at`,
+  `format` for the 9:16 override, ease, note), `move_key`, `delete_key`; `add_action`,
+  `add_sound`, `set_camera_key`, `update_item` / `delete_item` (an action, sound or camera
+  key); `update_scene` (formats, captions, duration, note); `add_beat`, `delete_beat`,
+  `move_beat`, `reword_beat`, `nudge_pin`; `new_thumbnail_doc`; `scene_state` (the beat,
+  word, anchor, camera and every element's values at a time); `list_elements`, `get_notes`,
+  `ask_claude_prompt`; `list_backups`, `restore_backup`; `generate_audio` (studio-tts),
+  `render_shorts`, `build`, `render_thumbnails`. Each edit validates, writes and returns the
+  check problems; the app reloads the files.
+- The running app: `MainWindow` starts a `BridgeServer` on 127.0.0.1 at a random port and
+  writes `{port, token, pid}` to `<episode>/media/studio/app.json` (removed on close). One
+  JSON line per request and per answer. The `app_*` tools use it: `app_launch` (starts
+  `studio <episode>` when no window is open), `app_status` (scene, playhead, playing, format,
+  view, guides, the author's selection, an edit in progress, conflict, undo/redo, running
+  tools), `app_open`, `app_seek`, `app_play`, `app_view` (format, canvas/split/preview,
+  guides, fit timeline), `app_select`, `app_undo`, `app_resolve_conflict`, `app_preview`,
+  `app_still`, `app_screenshot` (the window or a panel, as an image), `app_log`. They show
+  and drive; edits still go through the files.
 - `check.py`: schema validation, unknown element/target ids, anchors that do not resolve
   or are stale, keys out of time order, actions that overrun their beat, elements
   partly outside the frame or under a caption/title area in either format. Prints one line

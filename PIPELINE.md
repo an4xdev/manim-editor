@@ -78,7 +78,12 @@ voice waveform) with the beat panel beside it.
   `studio-check <episode> SNN` → `--stills` and look at them → fix → commit with the beats.
 - Notes (scene, beat, element, key) are requests to Claude; Claude clears them when applied.
 - The `studio` MCP server (`uv run studio-mcp`, registered in `.mcp.json`) gives Claude typed
-  tools: get/write scenes, beats, pins, notes, elements, check, stills as images, render.
+  tools: get/write scenes, beats, pins, notes, elements, check, stills as images, render, and
+  every editor operation (elements, keys, actions, sounds, camera, beats, backups, audio,
+  shorts, build). Claude Code starts it by itself; it does not start with the app.
+- With Studio open on the episode, the `app_*` tools see and drive the window (scene,
+  playhead, play, 16:9/9:16, view, selection, undo, conflict, preview, screenshots, log);
+  `app_launch` opens the window when it is not running.
 
 ## Desktop build and CI
 

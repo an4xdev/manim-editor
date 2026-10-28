@@ -31,8 +31,12 @@ Change only what that diff calls for.
 When the `studio` MCP server is connected (`.mcp.json`), use its tools: `get_scene` to read
 everything a scene needs, `write_scene` to write it (validated, formatted, returns the check
 problems), `set_beats` / `pin_beat` / `set_note` for beats, pins and notes, `check`, and
-`render_still` (by `beat` or `seconds`) to look at exact frames. Without it, use the files and
-the `studio-*` commands below.
+`render_still` (by `beat` or `seconds`) to look at exact frames. For small changes, the
+editor's operations are tools too (`set_key`, `add_action`, `update_element`, `update_item`,
+`add_beat`, `nudge_pin`, ...; each returns the check problems), and `scene_state` gives every
+element's values at a time. When the author has Studio open, `app_status` shows their scene,
+playhead and selection, and `app_screenshot` what they see. Without the server, use the files
+and the `studio-*` commands below.
 
 ## The loop
 

@@ -8,10 +8,14 @@ reloads. Nothing here calls an AI. Every tool takes the episode folder as its fi
 from __future__ import annotations
 
 import json
+import subprocess
+from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP, Image
 
+from studio import edits
 from studio.anchors import Timing
 from studio.check import check_scene
 from studio.episode import (
@@ -30,6 +34,8 @@ from studio.model import (
     ModelError,
     element_text,
     expand,
+    new_scene,
+    new_thumbnail,
     save_scene,
     schema_errors,
 )
@@ -42,7 +48,11 @@ mcp = FastMCP(
         "problems), then look at render_still for each beat. Beats live in animations.md and "
         "pins in timing.json: change them with set_beats and pin_beat. Thumbnails "
         "(list_thumbnails) are one-frame documents in thumbnails/<name>.json, written with "
-        "write_scene and looked at with render_thumbnail. Follow the studio-scene skill."
+        "write_scene and looked at with render_thumbnail. The editor's operations are tools "
+        "too (add_element, set_key, add_action, add_sound, set_camera_key, update_item, "
+        "add_beat, nudge_pin, scene_state, backups, audio, shorts, build); each writes the "
+        "files and returns the check problems. The app_* tools drive a running Studio window "
+        "(app_launch starts one). Follow the studio-scene skill."
     ),
 )
 
@@ -178,6 +188,100 @@ def get_element(episode: str, element: str) -> dict[str, Any]:
     return {"origin": lib.origin[element], "element": lib.elements[element]}
 
 
+@mcp.tool()
+def list_elements(episode: str) -> dict[str, Any]:
+    """The elements available to the episode (library and elements/): origin, params and
+    description; the episode's override the library's."""
+    return _elements(_episode(episode))
+
+
+@mcp.tool()
+def scene_state(
+    episode: str, scene: str, seconds: float, format: str = "horizontal"
+) -> dict[str, Any]:
+    """What the canvas shows at a time: the beat and word there, the anchor a key set there
+    gets, the camera, and every element and part with its evaluated values (visible or not)."""
+    from studio.evaluate import Evaluator
+
+    ep = _episode(episode)
+    _known(ep, scene)
+    _format(format)
+    doc = json.loads(ep.scene_path(scene).read_text(encoding="utf-8"))
+    timing = Timing.load(ep, scene, doc)
+    try:
+        ev = Evaluator(doc, timing, Library.load(ep.root), ep.style())
+    except (ModelError, KeyError, ValueError) as e:
+        raise ValueError(str(e)) from e
+    word = timing.word_at(seconds)
+    return {
+        "seconds": seconds,
+        "duration": timing.duration,
+        "beat": timing.beat_at(seconds),
+        "word": [word, timing.words[word]["word"]] if word is not None else None,
+        "anchor": timing.anchor_for_time(seconds),
+        "camera": ev.camera_at(seconds, format),
+        "elements": json.loads(json.dumps(ev.state_at(seconds, format), default=str)),
+        "errors": ev.errors,
+    }
+
+
+@mcp.tool()
+def get_notes(episode: str, scene: str) -> list[str]:
+    """The author's notes on a scene or thumbnail: on the document, the scene and beats
+    (timing.json), elements, keys and actions. Clear each once applied."""
+    from studio.prompts import collect_notes
+
+    ep = _episode(episode)
+    _known(ep, scene)
+    path = ep.scene_path(scene)
+    doc = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    timing = {} if is_thumbnail(scene) else ep.scene_timing(scene)
+    return collect_notes(doc, timing)
+
+
+@mcp.tool()
+def ask_claude_prompt(episode: str, scene: str, kind: str = "auto") -> str:
+    """The prompt the app's Ask Claude button copies (kind: auto | draft | notes | review).
+    When Studio runs with this scene open, it includes the author's selection."""
+    from studio import bridge
+    from studio.prompts import prompt_for
+
+    if kind not in ("auto", "draft", "notes", "review"):
+        raise ValueError("kind is auto, draft, notes or review")
+    ep = _episode(episode)
+    _known(ep, scene, create=True)
+    try:
+        if bridge.call(ep.root, "status")["scene"] == scene:
+            return str(bridge.call(ep.root, "prompt", kind=kind))
+    except bridge.NotRunning:
+        pass
+    path = ep.scene_path(scene)
+    thumb = is_thumbnail(scene)
+    doc = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    view = SimpleNamespace(
+        episode=ep,
+        scene=scene,
+        doc=doc,
+        timing_data={} if thumb else ep.scene_timing(scene),
+        selection=SimpleNamespace(element=None, key=None),
+        is_thumbnail=thumb,
+    )
+    return prompt_for(view, kind)
+
+
+@mcp.tool()
+def list_backups(episode: str, scene: str) -> list[dict[str, Any]]:
+    """The app's automatic backups of a scene (document, beats, pins), newest first."""
+    from studio.backups import list_backups as backups
+
+    ep = _episode(episode)
+    _known(ep, scene)
+    return [
+        {"file": b.path.name, "when": b.when.isoformat(), "edits": b.edits, "summary": b.summary()}
+        for b in backups(ep, scene)
+    ]
+
+
 # ---------------------------------------------------------------- writing
 
 
@@ -214,9 +318,15 @@ def set_beats(
     current = ep.beats(scene)
     if order is None:
         order = [i if i <= len(current) else None for i in range(1, len(beats) + 1)]
+    return _save_beats(ep, scene, beats, order)
+
+
+def _save_beats(ep: Episode, scene: str, beats: list[str], order: list[int | None]) -> dict:
     if len(order) != len(beats):
         raise ValueError("order must have one entry per beat")
-    ep.save_beats(scene, beats, beats_version(current))
+    if any(not b.strip() for b in beats):
+        raise ValueError("a beat may not be empty")
+    ep.save_beats(scene, beats, beats_version(ep.beats(scene)))
     timing = ep.timing()
     st = timing.get(scene) or {"beats": {}, "note": ""}
     st["beats"] = renumber_pins(st.get("beats", {}), order)
@@ -224,6 +334,55 @@ def set_beats(
     timing[scene] = st
     atomic_write(ep.timing_path, dump_json(timing))
     return {"beats": ep.beats(scene), "pins": st["beats"]}
+
+
+def _beats(episode: str, scene: str) -> tuple[Episode, list[str]]:
+    ep = _episode(episode)
+    _thumbnail_only(scene, "beats")
+    _known(ep, scene)
+    return ep, ep.beats(scene)
+
+
+def _beat(beats: list[str], n: int, scene: str) -> None:
+    if not 1 <= n <= len(beats):
+        raise ValueError(f"{scene} has no beat {n}")
+
+
+@mcp.tool()
+def add_beat(episode: str, scene: str, text: str, after: int | None = None) -> dict[str, Any]:
+    """Insert a beat after beat `after` (0: first; omitted: at the end), unpinned; later
+    beats and their pins are renumbered."""
+    ep, beats = _beats(episode, scene)
+    if after is not None and not 0 <= after <= len(beats):
+        raise ValueError(f"after is 0..{len(beats)}")
+    return _save_beats(ep, scene, *edits.add_beat(beats, text, after))
+
+
+@mcp.tool()
+def delete_beat(episode: str, scene: str, beat: int) -> dict[str, Any]:
+    """Delete a beat and its pin; later beats and their pins are renumbered."""
+    ep, beats = _beats(episode, scene)
+    _beat(beats, beat, scene)
+    return _save_beats(ep, scene, *edits.delete_beat(beats, beat))
+
+
+@mcp.tool()
+def move_beat(episode: str, scene: str, beat: int, delta: int) -> dict[str, Any]:
+    """Swap a beat with the one `delta` places away (-1 up, 1 down); pins move with them."""
+    ep, beats = _beats(episode, scene)
+    _beat(beats, beat, scene)
+    moved = edits.move_beat(beats, beat, delta)
+    if moved is None:
+        raise ValueError(f"beat {beat} cannot move by {delta}")
+    return _save_beats(ep, scene, *moved)
+
+
+@mcp.tool()
+def reword_beat(episode: str, scene: str, beat: int, text: str) -> dict[str, Any]:
+    """Change one beat's text; its pin stays."""
+    ep, beats = _beats(episode, scene)
+    _beat(beats, beat, scene)
+    return _save_beats(ep, scene, *edits.reword_beat(beats, beat, text))
 
 
 @mcp.tool()
@@ -247,6 +406,23 @@ def pin_beat(
         pin["note"] = note
     atomic_write(ep.timing_path, dump_json(timing))
     return pin
+
+
+@mcp.tool()
+def nudge_pin(
+    episode: str, scene: str, beat: int, delta: int, edge: str = "both"
+) -> dict[str, Any]:
+    """Move a pinned beat's start, end or both edges by `delta` words."""
+    ep, beats = _beats(episode, scene)
+    _beat(beats, beat, scene)
+    if edge not in ("start", "end", "both"):
+        raise ValueError("edge is start, end or both")
+    words = (ep.words(scene) or {}).get("words", [])
+    pin = ep.scene_timing(scene)["beats"].get(str(beat)) or {}
+    moved = edits.nudged(pin, edge, delta, len(words))
+    if moved is None:
+        raise ValueError(f"beat {beat} is unpinned or would leave the words")
+    return pin_beat(episode, scene, beat, *moved)
 
 
 @mcp.tool()
@@ -276,6 +452,311 @@ def set_note(episode: str, scene: str, note: str, beat: int | None = None) -> st
     return "ok"
 
 
+# ---------------------------------------------------------------- editing a document
+
+
+def _edit(episode: str, scene: str, fn: Callable[[dict, Timing], Any]) -> dict[str, Any]:
+    """Load the document (a new one when missing), apply fn(doc, timing), validate, write;
+    returns fn's result and the check problems."""
+    ep = _episode(episode)
+    _known(ep, scene, create=True)
+    path = ep.scene_path(scene)
+    if path.exists():
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        doc = new_thumbnail(scene) if is_thumbnail(scene) else new_scene(scene)
+    try:
+        result = fn(doc, Timing.load(ep, scene, doc))
+    except (IndexError, KeyError) as e:
+        raise ValueError(f"no such item: {e}") from e
+    errors = schema_errors(doc)
+    if errors:
+        raise ValueError("schema: " + "; ".join(errors))
+    save_scene(path, doc)
+    return {"result": result, "problems": check_scene(ep, scene, Library.load(ep.root))}
+
+
+def _when(timing: Timing, seconds: float | None, at: dict[str, Any] | None) -> float:
+    if at is not None:
+        return timing.resolve(at)
+    if seconds is None:
+        raise ValueError("give seconds or at (an anchor)")
+    return float(seconds)
+
+
+def _format(fmt: str) -> None:
+    if fmt not in ("horizontal", "vertical"):
+        raise ValueError("format is horizontal or vertical")
+
+
+@mcp.tool()
+def new_thumbnail_doc(episode: str, thumbnail: str) -> str:
+    """Create a blank thumbnail document thumbnails/<name>.json (lowercase name)."""
+    ep = _episode(episode)
+    if not is_thumbnail(thumbnail):
+        raise ValueError(f"{thumbnail!r}: lowercase letters, digits, - and _ (start with a letter)")
+    path = ep.scene_path(thumbnail)
+    if path.exists():
+        raise ValueError(f"thumbnail {thumbnail!r} exists")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    save_scene(path, new_thumbnail(thumbnail))
+    return str(path)
+
+
+@mcp.tool()
+def update_scene(
+    episode: str,
+    scene: str,
+    formats: list[str] | None = None,
+    captions: dict[str, str] | None = None,
+    duration: float | None = None,
+    note: str | None = None,
+) -> dict[str, Any]:
+    """The document's settings, as in the Properties panel with nothing selected: formats
+    (["horizontal"] or ["horizontal", "vertical"]), captions per format (horizontal: line |
+    none, vertical: karaoke | none), duration (0: from the voice-over) and the note."""
+
+    def fn(doc: dict, _t: Timing) -> None:
+        if formats is not None:
+            doc["formats"] = formats
+        if captions is not None:
+            doc.setdefault("captions", {}).update(captions)
+        if duration is not None:
+            doc["duration"] = round(duration, 2) or None
+        if note is not None:
+            doc["note"] = note
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def add_element(
+    episode: str,
+    scene: str,
+    use: str,
+    id: str | None = None,
+    props: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Add an instance of a primitive or element (`use`); the id is made unique (from `id`
+    or `use`). Returns the id."""
+    return _edit(episode, scene, lambda doc, _t: edits.add_instance(doc, use, id, props))
+
+
+@mcp.tool()
+def update_element(
+    episode: str,
+    scene: str,
+    element: str,
+    props: dict[str, Any] | None = None,
+    note: str | None = None,
+) -> dict[str, Any]:
+    """Change an instance's props (merged; null removes one) and/or its note. These are the
+    values before any key; animate with set_key."""
+
+    def fn(doc: dict, _t: Timing) -> None:
+        inst = next((e for e in doc.get("elements", []) if e["id"] == element), None)
+        if inst is None:
+            raise ValueError(f"no element {element!r} in {scene}")
+        if props:
+            edits.update_props(inst, props)
+        if note is not None:
+            inst["note"] = note
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def delete_element(episode: str, scene: str, element: str) -> dict[str, Any]:
+    """Delete an instance with its tracks (its parts' too) and its actions."""
+
+    def fn(doc: dict, _t: Timing) -> None:
+        if not any(e["id"] == element for e in doc.get("elements", [])):
+            raise ValueError(f"no element {element!r} in {scene}")
+        edits.delete_instance(doc, element)
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def make_element(
+    episode: str, scene: str, element: str, ids: list[str], where: str = "episode"
+) -> dict[str, Any]:
+    """'Make element from selection': the instances `ids` become the children of a new
+    element (saved to elements/ or, with where="library", the library), replaced in the
+    scene by one instance of it at their centre."""
+    ep = _episode(episode)
+    if element in Library.load(ep.root).elements:
+        raise ValueError(f"element {element!r} exists")
+    made: dict[str, Any] = {}
+
+    def fn(doc: dict, _t: Timing) -> str:
+        made.update(edits.make_element(doc, element, ids))
+        return save_element(episode, made, where)
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def set_key(
+    episode: str,
+    scene: str,
+    target: str,
+    values: dict[str, Any],
+    seconds: float | None = None,
+    at: dict[str, Any] | None = None,
+    format: str = "horizontal",
+    ease: str | None = None,
+    note: str | None = None,
+) -> dict[str, Any]:
+    """Set values (x, y, scale, rotation, opacity, color, ...; null removes one) on the key of
+    `target` (an element or part path) at a time: the key within 1/30 s, or a new one
+    anchored to the word under `seconds` (or exactly at the anchor `at`). With
+    format="vertical" the values go into the key's 9:16 override. Returns the key's index."""
+    _format(format)
+
+    def fn(doc: dict, timing: Timing) -> int:
+        i = edits.set_values(doc, timing, target, _when(timing, seconds, at), values, format)
+        tr = edits.track(doc, target)
+        assert tr is not None
+        key = tr["keys"][i]
+        if at is not None:
+            key["at"] = at
+        if ease is not None:
+            if ease:
+                key["ease"] = ease
+            else:
+                key.pop("ease", None)
+        if note is not None:
+            key["note"] = note
+        return i
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def move_key(
+    episode: str,
+    scene: str,
+    target: str,
+    index: int,
+    seconds: float | None = None,
+    at: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Move key `index` of `target` to `seconds` (anchored to the word there) or the anchor
+    `at`; the keys stay in time order."""
+
+    def fn(doc: dict, timing: Timing) -> int:
+        tr = edits.track(doc, target)
+        if tr is None:
+            raise ValueError(f"{target} has no keys")
+        key = tr["keys"][index]
+        key["at"] = at if at is not None else timing.anchor_for_time(_when(timing, seconds, at))
+        tr["keys"].sort(key=lambda k: timing.resolve(k["at"]))
+        return tr["keys"].index(key)
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def delete_key(episode: str, scene: str, target: str, index: int) -> dict[str, Any]:
+    """Delete key `index` of `target` (the track goes with its last key)."""
+
+    def fn(doc: dict, _t: Timing) -> None:
+        tr = edits.track(doc, target)
+        if tr is None:
+            raise ValueError(f"{target} has no keys")
+        tr["keys"][index]  # noqa: B018 - IndexError when there is no such key
+        edits.delete_key(doc, target, index)
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def add_action(
+    episode: str,
+    scene: str,
+    do: str,
+    target: str,
+    seconds: float | None = None,
+    at: dict[str, Any] | None = None,
+    fields: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Add an action (create, fade_in, fade_out, transform, move_along, counter, ...) on
+    `target` at `seconds` (anchored to the word there) or the anchor `at`; `fields` are the
+    rest (run_time, into, path, from, to, decimals, suffix, note). Returns its index."""
+
+    def fn(doc: dict, timing: Timing) -> int:
+        i = edits.add_action(doc, timing, do, target, _when(timing, seconds, at), **(fields or {}))
+        if at is not None:
+            doc["actions"][i]["at"] = at
+        return i
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def add_sound(
+    episode: str,
+    scene: str,
+    file: str,
+    seconds: float | None = None,
+    at: dict[str, Any] | None = None,
+    gain: float = 0.0,
+) -> dict[str, Any]:
+    """Add a sound clip (a path inside the episode, e.g. sounds/click.wav) at `seconds`
+    (anchored to the word there) or the anchor `at`, with a gain in dB. Returns its index."""
+    ep = _episode(episode)
+    if not (ep.root / file).is_file():
+        raise ValueError(f"no file {file} in the episode")
+
+    def fn(doc: dict, timing: Timing) -> int:
+        i = edits.add_clip(doc, timing, file, _when(timing, seconds, at), gain)
+        if at is not None:
+            doc["audio"][i]["at"] = at
+        return i
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def set_camera_key(
+    episode: str,
+    scene: str,
+    values: dict[str, Any],
+    seconds: float | None = None,
+    at: dict[str, Any] | None = None,
+    format: str = "horizontal",
+) -> dict[str, Any]:
+    """Set camera values (x, y, zoom, ease, note) on the camera key at a time, or a new one
+    anchored to the word under `seconds` (or at the anchor `at`); format="vertical" writes
+    the 9:16 override. Returns the key's index."""
+    _format(format)
+
+    def fn(doc: dict, timing: Timing) -> int:
+        i = edits.set_camera(doc, timing, _when(timing, seconds, at), values, format)
+        if at is not None:
+            doc["camera"]["keys"][i]["at"] = at
+        return i
+
+    return _edit(episode, scene, fn)
+
+
+@mcp.tool()
+def update_item(
+    episode: str, scene: str, kind: str, index: int, fields: dict[str, Any]
+) -> dict[str, Any]:
+    """Change fields of an action, sound or camera key (`kind`: action | sound |
+    camera_key; null removes a field), e.g. {"at": {...}}, {"run_time": "beat"},
+    {"gain": -6}, {"note": ""}."""
+    return _edit(episode, scene, lambda doc, _t: edits.update_item(doc, kind, index, fields))
+
+
+@mcp.tool()
+def delete_item(episode: str, scene: str, kind: str, index: int) -> dict[str, Any]:
+    """Delete an action, sound or camera key (`kind`: action | sound | camera_key)."""
+    return _edit(episode, scene, lambda doc, _t: edits.delete_item(doc, kind, index))
+
+
 @mcp.tool()
 def save_element(episode: str, element: dict[str, Any], where: str = "episode") -> str:
     """Validate and write an element to the episode's elements/ (default) or the built-in
@@ -294,6 +775,25 @@ def save_element(episode: str, element: dict[str, Any], where: str = "episode") 
     path = folder / f"{element['id']}.json"
     atomic_write(path, element_text(element))
     return str(path)
+
+
+@mcp.tool()
+def restore_backup(episode: str, scene: str, file: str) -> dict[str, Any]:
+    """Put a backup (a `file` from list_backups) back: the document, and for a scene its
+    beats and pins."""
+    from studio.backups import backup_dir, load_backup
+
+    ep = _episode(episode)
+    _known(ep, scene)
+    path = backup_dir(ep, scene) / file
+    if not path.is_file() or path.parent != backup_dir(ep, scene):
+        raise ValueError(f"no backup {file!r} of {scene}")
+    b = load_backup(path)
+    save_scene(ep.scene_path(scene), b.doc)
+    if not is_thumbnail(scene):
+        ep.save_beats(scene, b.beats, beats_version(ep.beats(scene)))
+        ep.save_scene_timing(scene, b.timing)
+    return {"restored": b.summary(), "problems": check_scene(ep, scene, Library.load(ep.root))}
 
 
 # ---------------------------------------------------------------- checking and rendering
@@ -402,6 +902,231 @@ def render(
         except RuntimeError as e:
             out["errors"].append(str(e))
     return out
+
+
+def _run(ep: Episode, module: str, *args: str) -> dict[str, Any]:
+    """Run a Studio tool as the app's Export menu does; the end of its output."""
+    from studio.render import python_exe
+
+    proc = subprocess.run(
+        [python_exe(), "-m", module, str(ep.root), *args],
+        cwd=ep.root,
+        capture_output=True,
+        text=True,
+        errors="replace",
+    )
+    out = (proc.stdout + proc.stderr).strip()
+    return {"exit": proc.returncode, "output": out[-4000:]}
+
+
+@mcp.tool()
+def generate_audio(episode: str, scenes: list[str] | None = None) -> dict[str, Any]:
+    """studio-tts: (re)generate the voice-over of scenes (all when omitted) from lector.md
+    with Kokoro: audio/<scene>.wav and the word times. Needs the [tts] extra. Pins whose
+    words changed become stale (list_scenes)."""
+    ep = _episode(episode)
+    for scene in scenes or []:
+        _thumbnail_only(scene, "voice")
+        _known(ep, scene)
+    return _run(ep, "studio.tts", *(scenes or []))
+
+
+@mcp.tool()
+def render_shorts(
+    episode: str, scenes: list[str] | None = None, quality: str = "l"
+) -> dict[str, Any]:
+    """studio-shorts: vertical clips of scenes (all when omitted) from the rendered film."""
+    from studio.render import QUALITIES
+
+    if quality not in QUALITIES:
+        raise ValueError(f"quality is one of {', '.join(QUALITIES)}")
+    return _run(_episode(episode), "studio.shorts", *(scenes or []), "-q", quality)
+
+
+@mcp.tool()
+def build(episode: str, quality: str = "l") -> dict[str, Any]:
+    """studio-build: missing audio, the film with captions, the vertical renders and the
+    shorts (slow)."""
+    from studio.render import QUALITIES
+
+    if quality not in QUALITIES:
+        raise ValueError(f"quality is one of {', '.join(QUALITIES)}")
+    return _run(_episode(episode), "studio.build", "-q", quality)
+
+
+@mcp.tool()
+def render_thumbnails(episode: str, thumbnails: list[str] | None = None) -> dict[str, Any]:
+    """studio-thumbnail: render thumbnails (all when omitted) in each of their formats;
+    returns the PNG paths."""
+    from studio.thumbnails import render_all
+
+    ep = _episode(episode)
+    out: dict[str, Any] = {"pngs": [], "errors": []}
+    for thumb in thumbnails or ep.thumbnails():
+        _known(ep, thumb)
+        try:
+            out["pngs"] += [str(p) for p in render_all(ep, thumb)]
+        except RuntimeError as e:
+            out["errors"].append(f"{thumb}: {e}")
+    return out
+
+
+# ---------------------------------------------------------------- the running app
+
+
+def _app(episode: str, cmd: str, **args: Any) -> Any:
+    from studio import bridge
+
+    try:
+        return bridge.call(_episode(episode).root, cmd, **args)
+    except bridge.NotRunning as e:
+        raise ValueError(str(e)) from e
+
+
+@mcp.tool()
+def app_launch(episode: str, wait: float = 30.0) -> dict[str, Any]:
+    """Start the Studio window on the episode (unless one is open) and return its status.
+    The app_* tools drive it; it reloads every file the other tools write."""
+    import sys
+    import time
+
+    from studio import bridge
+    from studio.render import python_exe
+
+    ep = _episode(episode)
+    try:
+        return dict(bridge.call(ep.root, "status"))
+    except bridge.NotRunning:
+        pass
+    subprocess.Popen(
+        [python_exe(), "-m", "studio.app", str(ep.root)],
+        cwd=ep.root,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        **(
+            {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP}  # type: ignore[attr-defined]
+            if sys.platform == "win32"
+            else {"start_new_session": True}
+        ),
+    )
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        time.sleep(0.5)
+        try:
+            return dict(bridge.call(ep.root, "status"))
+        except bridge.NotRunning:
+            continue
+    raise ValueError(f"Studio did not start within {wait:.0f} s (see its log folder)")
+
+
+@mcp.tool()
+def app_status(episode: str) -> dict[str, Any]:
+    """The running window: open scene, playhead, playing, format, view (canvas | split |
+    preview), guides, the author's selection, an edit in progress, a conflict, undo/redo,
+    running tools and the status bar."""
+    return dict(_app(episode, "status"))
+
+
+@mcp.tool()
+def app_open(episode: str, scene: str) -> dict[str, Any]:
+    """Open a scene or thumbnail in the window."""
+    return dict(_app(episode, "open", scene=scene))
+
+
+@mcp.tool()
+def app_seek(episode: str, seconds: float) -> dict[str, Any]:
+    """Move the playhead (canvas, timeline and preview follow)."""
+    return dict(_app(episode, "seek", seconds=seconds))
+
+
+@mcp.tool()
+def app_play(episode: str, play: bool = True, seconds: float | None = None) -> dict[str, Any]:
+    """Play (with the voice) or pause, from `seconds` when given."""
+    return dict(_app(episode, "play", play=play, seconds=seconds))
+
+
+@mcp.tool()
+def app_view(
+    episode: str,
+    format: str | None = None,
+    view: str | None = None,
+    guides: bool | None = None,
+    fit_timeline: bool = False,
+) -> dict[str, Any]:
+    """Lay out for a format (horizontal | vertical), switch the view (canvas | split |
+    preview), show or hide the safe-zone guides, fit the timeline."""
+    return dict(
+        _app(episode, "view", format=format, view=view, guides=guides, fit_timeline=fit_timeline)
+    )
+
+
+@mcp.tool()
+def app_select(
+    episode: str,
+    element: str | None = None,
+    key: int | None = None,
+    action: int | None = None,
+    beat: int | None = None,
+    words: list[int] | None = None,
+    clip: int | None = None,
+    camera_key: int | None = None,
+) -> dict[str, Any]:
+    """Select in the window (to show the author something): an element or part with one of
+    its keys, an action, a beat, a word range [from, to], a sound or a camera key. Nothing
+    given clears the selection."""
+    return dict(
+        _app(
+            episode,
+            "select",
+            element=element,
+            key=key,
+            action=action,
+            beat=beat,
+            words=words,
+            clip=clip,
+            camera_key=camera_key,
+        )
+    )
+
+
+@mcp.tool()
+def app_undo(episode: str, steps: int = 1, redo: bool = False) -> dict[str, Any]:
+    """Undo (or redo) the author's edits in the window, as Ctrl+Z / Ctrl+Shift+Z."""
+    return dict(_app(episode, "undo", steps=steps, redo=redo))
+
+
+@mcp.tool()
+def app_resolve_conflict(episode: str, keep: str) -> dict[str, Any]:
+    """Answer the conflict banner: keep="mine" writes the window's state over the disk,
+    keep="disk" reloads the files. Ask the author which first."""
+    return dict(_app(episode, "conflict", keep=keep))
+
+
+@mcp.tool()
+def app_preview(episode: str) -> dict[str, Any]:
+    """Start the window's -ql preview render of the open scene (or the thumbnail render)."""
+    return dict(_app(episode, "preview"))
+
+
+@mcp.tool()
+def app_still(episode: str) -> dict[str, Any]:
+    """Start the window's exact still at the playhead (shown in its preview)."""
+    return dict(_app(episode, "still"))
+
+
+@mcp.tool()
+def app_screenshot(episode: str, part: str = "window") -> Image:
+    """A screenshot of the window or a part of it (window | canvas | timeline | preview |
+    properties): what the author sees, the Qt canvas included (its text is approximate;
+    render_still is exact)."""
+    return Image(path=str(_app(episode, "screenshot", part=part)))
+
+
+@mcp.tool()
+def app_log(episode: str, lines: int = 100) -> list[str]:
+    """The last lines of the window's Log panel (tool runs, renders, errors)."""
+    return list(_app(episode, "log", lines=lines))
 
 
 def main() -> None:
