@@ -44,8 +44,10 @@ Decisions already made by the author (do not reopen them):
 | Hand-written Manim scenes (`sNN_*.py`) | out of scope; every scene is a JSON document |
 
 Stack: **PySide6** (Qt Widgets, a `QPainter` canvas widget, `QMediaPlayer` + `QAudioOutput`
-for playback, `QFileSystemWatcher`, `QUndoStack`, `QProcess` for background renders),
-**pyqtgraph** (voice waveform in the timeline), **qtawesome** (icons), `manim`,
+for playback, `QFileSystemWatcher`, `QUndoStack`, `QProcess` for background renders; the
+voice waveform is painted with `QPainter` using the timeline's own time-to-x mapping, so its
+playhead lines up with the timeline's to the pixel — a separate pyqtgraph plot drifted),
+**qtawesome** (icons), `manim`,
 `soundfile`, `numpy`, `jsonschema`, `mcp` (the MCP server for Claude). Kokoro is the optional extra `[tts]` (torch is heavy;
 CI never installs it). ffmpeg and ffprobe on `PATH`; Manim needs cairo and pango.
 Dev: `pytest`, `pytest-qt`, `ruff`, `mypy`; build: `pyinstaller`.

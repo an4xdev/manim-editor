@@ -289,3 +289,22 @@ def test_preferences_dialog_writes_the_settings(win, tmp_path):
     assert prefs.auto_preview is False
     assert prefs.preview_delay_s == 4.0
     assert prefs.export_quality == "h"
+
+
+def test_waveform_playhead_lines_up_with_the_timeline(win, qtbot):
+    from PySide6.QtCore import QPoint
+
+    tl, wf = win.timeline, win.waveform
+    for pps in (20.0, 80.0, 400.0):
+        tl.set_view(0.5, pps)
+        for t in (0.7, 2.3, 4.1):
+            win.set_time(t)
+            a = tl.mapTo(win, QPoint(0, 0)).x() + tl.x_of(t)
+            b = wf.mapTo(win, QPoint(0, 0)).x() + wf.x_of(t)
+            assert abs(a - b) < 1e-6
+    # a click on the waveform seeks to the time under the cursor
+    tl.set_view(0.0, 100.0)
+    x = int(wf.x_of(3.0))
+    with qtbot.waitSignal(wf.clicked) as sig:
+        qtbot.mouseClick(wf, Qt.MouseButton.LeftButton, pos=QPoint(x, 30))
+    assert abs(sig.args[0] - 3.0) < 0.02

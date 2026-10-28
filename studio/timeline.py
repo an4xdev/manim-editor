@@ -1,5 +1,5 @@
 """The timeline: words, beats and pins, one row per element with its keys and actions, the
-camera, the audio (voice waveform with pyqtgraph, effect clips), the playhead. Plus the
+camera, the audio (voice waveform, effect clips), the playhead. Plus the
 beat panel (add, reword, reorder, delete, pin, nudge, notes) and the player."""
 
 from __future__ import annotations
@@ -624,7 +624,7 @@ def clip_length(path: Path) -> float:
     return _LENGTHS[key]
 
 
-# ---------------------------------------------------------------- waveform (pyqtgraph)
+# ---------------------------------------------------------------- waveform
 
 
 def envelope(path: Path, buckets: int = 4000) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -640,51 +640,25 @@ def envelope(path: Path, buckets: int = 4000) -> tuple[np.ndarray, np.ndarray, n
 
 
 class WaveformView(QWidget):
+    """The voice waveform under the timeline, drawn with the timeline's own x_of() so the
+    two playheads line up to the pixel (a separate plot with its own scale drifted)."""
+
     clicked = Signal(float)
 
-    def __init__(self, session: Session, parent: QWidget | None = None):
+    def __init__(self, session: Session, timeline: TimelineView, parent: QWidget | None = None):
         super().__init__(parent)
-        import pyqtgraph as pg
-
-        pg.setConfigOptions(
-            antialias=True, background=theme.TOKENS["panel"], foreground=theme.TOKENS["muted"]
-        )
         self.s = session
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(0)
-        label = QLabel("voice")
-        label.setObjectName("muted")
-        label.setFixedWidth(LABEL_W)
-        label.setContentsMargins(10, 0, 0, 0)
-        label.setStyleSheet(
-            f"background: {theme.TOKENS['panel_alt']}; border-right: 1px solid {theme.TOKENS['border']};"
-        )
-        lay.addWidget(label)
-        self.plot = pg.PlotWidget()
-        self.plot.setMenuEnabled(False)
-        self.plot.hideAxis("left")
-        self.plot.hideAxis("bottom")
-        self.plot.setMouseEnabled(x=False, y=False)
-        self.plot.hideButtons()
-        self.plot.setYRange(-1, 1, padding=0.05)
-        self.plot.getPlotItem().setContentsMargins(0, 0, 0, 0)
-        self.plot.getPlotItem().layout.setContentsMargins(0, 0, 0, 0)
-        self.plot.setContentsMargins(0, 0, 0, 0)
-        self.plot.getPlotItem().vb.setDefaultPadding(0)
-        self.fill = None
-        self.playhead = pg.InfiniteLine(0, pen=pg.mkPen(theme.TOKENS["accent"], width=2))
-        self.plot.addItem(self.playhead)
-        self.plot.scene().sigMouseClicked.connect(self._clicked)
-        lay.addWidget(self.plot)
+        self.timeline = timeline
+        self.t = 0.0
         self.setFixedHeight(64)
-        session.changed.connect(self._reload)
+        self._env: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
+        self._peak = 1.0
         self._loaded = ""
+        session.changed.connect(self._reload)
+        timeline.view_changed.connect(lambda *_: self.update())
         self._reload("scene")
 
     def _reload(self, what: str) -> None:
-        import pyqtgraph as pg
-
         if what not in ("scene", "audio") or self.s.scene is None:
             return
         wav = self.s.episode.audio_wav(self.s.scene)
@@ -692,33 +666,63 @@ class WaveformView(QWidget):
         if key == self._loaded:
             return
         self._loaded = key
-        for item in list(self.plot.listDataItems()):
-            self.plot.removeItem(item)
-        if self.fill is not None:
-            self.plot.removeItem(self.fill)
-            self.fill = None
-        if not wav.exists():
-            return
-        t, lo, hi = envelope(wav)
-        peak = max(float(np.abs(lo).max()), float(np.abs(hi).max()), 1e-6)
-        color = QColor(theme.TOKENS["accent"])
-        top = self.plot.plot(t, hi / peak, pen=pg.mkPen(color, width=1))
-        bottom = self.plot.plot(t, lo / peak, pen=pg.mkPen(color, width=1))
-        color.setAlpha(90)
-        self.fill = pg.FillBetweenItem(top, bottom, brush=pg.mkBrush(color))
-        self.plot.addItem(self.fill)
+        self._env = envelope(wav) if wav.exists() else None
+        if self._env is not None:
+            _, lo, hi = self._env
+            self._peak = max(float(np.abs(lo).max()), float(np.abs(hi).max()), 1e-6)
+        self.update()
 
-    def set_range(self, start: float, end: float) -> None:
-        self.plot.setXRange(
-            start, end - 10 / max(1.0, self.plot.width()) * (end - start), padding=0
-        )
+    def dx(self) -> float:
+        """Where the timeline's x = 0 is in this widget."""
+        return float(self.mapFromGlobal(self.timeline.mapToGlobal(QPointF(0, 0))).x())
+
+    def x_of(self, t: float) -> float:
+        return self.timeline.x_of(t) + self.dx()
+
+    def set_range(self, _start: float, _end: float) -> None:
+        self.update()
 
     def set_playhead(self, t: float) -> None:
-        self.playhead.setValue(t)
+        self.t = t
+        self.update()
 
-    def _clicked(self, ev: Any) -> None:
-        pos = self.plot.getPlotItem().vb.mapSceneToView(ev.scenePos())
-        self.clicked.emit(max(0.0, pos.x()))
+    def paintEvent(self, _e: Any) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.fillRect(self.rect(), C("panel"))
+        dx = self.dx()
+        left = dx + LABEL_W
+        p.setClipRect(QRectF(left, 0, self.width() - left, self.height()))
+        mid, half = self.height() / 2, self.height() / 2 - 3
+        if self._env is not None:
+            times, lo, hi = self._env
+            xs = self.timeline.x_of(0.0) + dx + times * self.timeline.px_per_s
+            vis = np.nonzero((xs >= left - 2) & (xs <= self.width() + 2))[0]
+            if len(vis):
+                a, b = max(int(vis[0]) - 1, 0), min(int(vis[-1]) + 2, len(xs))
+                xs, lo, hi = xs[a:b], lo[a:b] / self._peak, hi[a:b] / self._peak
+                top = [QPointF(x, mid - y * half) for x, y in zip(xs, hi, strict=True)]
+                bottom = [QPointF(x, mid - y * half) for x, y in zip(xs, lo, strict=True)]
+                fill = C("accent", 90)
+                p.setPen(QPen(C("accent"), 1))
+                p.setBrush(fill)
+                p.drawPolygon(QPolygonF(top + bottom[::-1]))
+        x = self.x_of(self.t)
+        p.setPen(QPen(C("accent"), 2))
+        p.drawLine(QPointF(x, 0), QPointF(x, self.height()))
+        p.setClipping(False)
+        p.fillRect(QRectF(0, 0, left, self.height()), C("panel_alt"))
+        p.setPen(QPen(C("border"), 1))
+        p.drawLine(QPointF(left, 0), QPointF(left, self.height()))
+        p.setPen(C("muted"))
+        p.drawText(
+            QRectF(dx + 10, 0, LABEL_W - 10, self.height()), Qt.AlignmentFlag.AlignVCenter, "voice"
+        )
+
+    def mousePressEvent(self, e: Any) -> None:
+        x = e.position().x() - self.dx()
+        if x > LABEL_W:
+            self.clicked.emit(self.timeline.t_of(x))
 
 
 # ---------------------------------------------------------------- player
