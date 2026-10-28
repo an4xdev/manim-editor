@@ -165,6 +165,26 @@ def test_actions_effects_and_counter():
     assert e.state_at(3.5)["t"]["x"] == pytest.approx(2.0)
 
 
+def test_second_counter_waits_for_its_start():
+    counter = {"do": "counter", "target": "t", "decimals": 1, "suffix": " s", "run_time": 1}
+    e = ev(
+        {
+            "id": "S01",
+            "elements": [{"id": "t", "use": "mono", "props": {"text": "0.0 s"}}],
+            "actions": [
+                {**counter, "at": {"seconds": 5}, "from": 0.2, "to": 0},
+                {**counter, "at": {"seconds": 1}, "from": 0, "to": 0.2},
+            ],
+        }
+    )
+    assert [e.state_at(t)["t"]["text"] for t in (0, 3, 5, 7)] == [
+        "0.0 s",
+        "0.2 s",
+        "0.2 s",
+        "0.0 s",
+    ]
+
+
 def test_children_targets_and_world():
     e = ev(
         {

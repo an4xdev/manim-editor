@@ -252,8 +252,15 @@ class Evaluator:
             )
             props["effects"] = []
             state[path] = props
+        # before it starts, only a target's earliest counter shows its `from`
+        first: dict[str, CompiledAction] = {}
         for a in self.actions:
-            if t < a.start - 1e-9 and a.action["do"] != "counter":
+            if a.action["do"] == "counter" and (
+                a.target not in first or a.start < first[a.target].start
+            ):
+                first[a.target] = a
+        for a in self.actions:
+            if t < a.start - 1e-9 and first.get(a.target) is not a:
                 continue
             self._apply_action(state, a, t, fmt)
         return state
