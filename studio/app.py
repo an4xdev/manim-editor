@@ -429,12 +429,17 @@ class MainWindow(QMainWindow):
                 marks.append("● audio")
             if ep.stale_pins(scene):
                 marks.append("⚠ pins")
+            length = ep.length_warning(scene)
+            if length:
+                marks.append("⚠ length")
             if not ep.scene_path(scene).exists():
                 marks.append("○ no scene")
             item = QListWidgetItem(
                 f"{scene}  {titles.get(scene, '')}\n{dur}{target}  {'  '.join(marks)}"
             )
             item.setData(Qt.ItemDataRole.UserRole, scene)
+            if length:
+                item.setToolTip(f"The voice-over is {length}")
             if marks:
                 item.setForeground(QColor(theme.TOKENS["warn"]))
             self.scene_list.addItem(item)

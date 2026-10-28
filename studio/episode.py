@@ -20,6 +20,7 @@ SECTION_RE = re.compile(r"^## (S\d\d) .*?\n(.*?)(?=^## |\Z)", flags=re.S | re.M)
 TITLE_RE = re.compile(r"^## (S\d\d) — (.+)$", flags=re.M)
 TARGET_RE = re.compile(r"^\| (S\d\d) \| (\d+) s \|", flags=re.M)
 HEADING_RE = re.compile(r"^## (S\d\d) .*$")
+TARGET_TOLERANCE = 0.15  # a recording further off its target than this is flagged
 
 
 class ConflictError(RuntimeError):
@@ -306,6 +307,14 @@ class Episode:
             return True
         return data.get("text") != normalize(self.lector().get(scene, ""))
 
+    def length_warning(self, scene: str) -> str | None:
+        """'25% short of the 14 s target' when the voice is off its target, else None."""
+        data, target = self.words(scene), self.targets().get(scene)
+        if data is None or not target:
+            return None
+        off = length_off_target(float(data["duration"]), target)
+        return None if off is None else off_target_text(off, target)
+
     def stale_pins(self, scene: str) -> list[int]:
         data = self.words(scene)
         words = data["words"] if data else []
@@ -316,3 +325,15 @@ class Episode:
     def style(self) -> dict[str, Any]:
         p = self.root / "style.json"
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def length_off_target(duration: float, target: float) -> float | None:
+    """The relative difference (-0.25 = 25 % short) when beyond TARGET_TOLERANCE, else None."""
+    if target <= 0:
+        return None
+    off = (duration - target) / target
+    return off if abs(off) > TARGET_TOLERANCE else None
+
+
+def off_target_text(off: float, target: float) -> str:
+    return f"{abs(off):.0%} {'short of' if off < 0 else 'over'} the {target:g} s target"

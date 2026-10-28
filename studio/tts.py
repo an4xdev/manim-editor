@@ -13,7 +13,15 @@ from typing import Any
 
 import numpy as np
 
-from studio.episode import Episode, atomic_write, dump_json, normalize, paragraphs
+from studio.episode import (
+    Episode,
+    atomic_write,
+    dump_json,
+    length_off_target,
+    normalize,
+    off_target_text,
+    paragraphs,
+)
 
 VOICE = "am_michael"
 SPEED = 1.0
@@ -93,6 +101,13 @@ def generate(episode: Episode, scenes: list[str], pipeline: Any = None) -> None:
         atomic_write(episode.audio_json(scene), dump_json(data))
         target = f" (target {targets[scene]} s)" if scene in targets else ""
         print(f"{scene}: {duration:.2f} s{target}")
+        off = length_off_target(duration, targets[scene]) if scene in targets else None
+        if off is not None:
+            print(
+                f"warning: {scene} is {off_target_text(off, targets[scene])}: "
+                "shorten or lengthen its text in lector.md",
+                file=sys.stderr,
+            )
 
 
 def main(argv: list[str] | None = None) -> int:

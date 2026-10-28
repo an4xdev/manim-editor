@@ -6,6 +6,7 @@ from studio.episode import (
     ConflictError,
     Episode,
     beats_version,
+    length_off_target,
     normalize,
     parse_beats,
     parse_lector,
@@ -118,3 +119,20 @@ def test_demo_episode(demo):
         (demo / "lector.md").read_text().replace("You click", "We click")
     )
     assert ep.audio_stale("S01")
+
+
+def test_length_off_target_flags_beyond_15_percent():
+    assert length_off_target(10.45, 14) == pytest.approx(-0.2536, abs=1e-3)
+    assert length_off_target(13.0, 14) is None
+    assert length_off_target(16.0, 14) is None
+    assert length_off_target(16.5, 14) == pytest.approx(0.1786, abs=1e-3)
+    assert length_off_target(5.0, 0) is None
+
+
+def test_episode_length_warning(demo):
+    ep = Episode(demo)
+    assert ep.length_warning("S02") is None  # 13.13 s of 14 s
+    data = json.loads(ep.audio_json("S02").read_text())
+    data["duration"] = 10.45
+    ep.audio_json("S02").write_text(json.dumps(data))
+    assert ep.length_warning("S02") == "25% short of the 14 s target"
