@@ -15,6 +15,7 @@ from typing import Any
 from PySide6.QtCore import QFileSystemWatcher, QObject, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
+from studio import edits
 from studio.anchors import Timing
 from studio.episode import (
     ConflictError,
@@ -32,14 +33,11 @@ from studio.evaluate import Evaluator
 from studio.model import (
     Library,
     ModelError,
-    element_from_instances,
     element_text,
     new_scene,
     new_thumbnail,
     scene_text,
 )
-
-KEY_TOLERANCE = 1 / 30
 
 
 @dataclass
@@ -423,33 +421,21 @@ class Session(QObject):
         self.changed.emit("beats")
 
     def add_beat(self, text: str = "New beat.", after: int | None = None) -> int:
-        n = len(self.beats) if after is None else after
-        order: list[int | None] = list(range(1, len(self.beats) + 1))
-        order.insert(n, None)
-        beats = list(self.beats)
-        beats.insert(n, text)
-        self.set_beats(beats, order, "Add beat")
-        return n + 1
+        self.set_beats(*edits.add_beat(self.beats, text, after), "Add beat")
+        return (len(self.beats) - 1 if after is None else after) + 1
 
     def delete_beat(self, n: int) -> None:
-        order: list[int | None] = [i for i in range(1, len(self.beats) + 1) if i != n]
-        self.set_beats([b for i, b in enumerate(self.beats, 1) if i != n], order, "Delete beat")
+        self.set_beats(*edits.delete_beat(self.beats, n), "Delete beat")
 
     def move_beat(self, n: int, delta: int) -> int:
-        m = n + delta
-        if not 1 <= m <= len(self.beats):
+        moved = edits.move_beat(self.beats, n, delta)
+        if moved is None:
             return n
-        order: list[int | None] = list(range(1, len(self.beats) + 1))
-        order[n - 1], order[m - 1] = order[m - 1], order[n - 1]
-        beats = list(self.beats)
-        beats[n - 1], beats[m - 1] = beats[m - 1], beats[n - 1]
-        self.set_beats(beats, order, "Reorder beats")
-        return m
+        self.set_beats(*moved, "Reorder beats")
+        return n + delta
 
     def reword_beat(self, n: int, text: str) -> None:
-        beats = list(self.beats)
-        beats[n - 1] = text
-        self.set_beats(beats, list(range(1, len(beats) + 1)), "Reword beat")
+        self.set_beats(*edits.reword_beat(self.beats, n, text), "Reword beat")
 
     def pin(self, n: int, start: int, end: int) -> None:
         if start > end:
@@ -468,17 +454,9 @@ class Session(QObject):
 
     def nudge_pin(self, n: int, edge: str, delta: int) -> None:
         pin = self.timing_data["beats"].get(str(n)) or {}
-        if pin.get("from") is None:
-            return
-        a, b = pin["from"], pin["to"]
-        if edge == "start":
-            a += delta
-        elif edge == "end":
-            b += delta
-        else:
-            a, b = a + delta, b + delta
-        if 0 <= a <= b < len(self.words):
-            self.pin(n, a, b)
+        moved = edits.nudged(pin, edge, delta, len(self.words))
+        if moved:
+            self.pin(n, *moved)
 
     def set_note(self, note: str, beat: int | None = None) -> None:
         def fn() -> None:
@@ -495,55 +473,17 @@ class Session(QObject):
     # ------------------------------------------------------------ elements, keys, actions
 
     def track(self, target: str, create: bool = False) -> dict | None:
-        for t in self.doc.setdefault("tracks", []):
-            if t["target"] == target:
-                return t
-        if create:
-            t = {"target": target, "keys": []}
-            self.doc["tracks"].append(t)
-            return t
-        return None
+        return edits.track(self.doc, target, create)
 
     def key_index_at(self, target: str, t: float) -> int | None:
-        track = self.track(target)
-        if not track:
-            return None
-        timing = self.timing()
-        for i, key in enumerate(track["keys"]):
-            try:
-                if abs(timing.resolve(key["at"]) - t) <= KEY_TOLERANCE:
-                    return i
-            except (ValueError, StalePinError):
-                continue
-        return None
+        return edits.key_index_at(self.doc, self.timing(), target, t)
 
     def set_values(
         self, target: str, t: float, values: dict[str, Any], fmt: str = "horizontal"
     ) -> int:
         """Change the key at t, or add one anchored to the word under t. In 9:16 the values
         go into the key's `vertical` override. In memory; wrap in edit() or begin/commit."""
-        track = self.track(target, create=True)
-        assert track is not None
-        i = self.key_index_at(target, t)
-        if i is None:
-            key: dict[str, Any] = {"at": self.timing().anchor_for_time(t)}
-            track["keys"].append(key)
-            timing = self.timing()
-
-            def when(k: dict) -> float:
-                try:
-                    return timing.resolve(k["at"])
-                except (ValueError, StalePinError):
-                    return 0.0
-
-            track["keys"].sort(key=when)
-            i = track["keys"].index(key)
-        key = track["keys"][i]
-        rounded = {k: round(v, 3) if isinstance(v, float) else v for k, v in values.items()}
-        if fmt == "vertical":
-            key.setdefault("vertical", {}).update(rounded)
-        else:
-            key.update(rounded)
+        i = edits.set_values(self.doc, self.timing(), target, t, values, fmt)
         self._ev = None
         return i
 
@@ -554,86 +494,35 @@ class Session(QObject):
             self._ev = None
 
     def delete_key(self, target: str, index: int) -> None:
-        def fn() -> None:
-            track = self.track(target)
-            if track:
-                del track["keys"][index]
-                if not track["keys"]:
-                    self.doc["tracks"].remove(track)
-
-        self.edit("Delete key", fn)
+        self.edit("Delete key", lambda: edits.delete_key(self.doc, target, index))
         self.selection.key = None
         self.selection_changed.emit()
 
     def add_element(
         self, use: str, element_id: str | None = None, props: dict | None = None
     ) -> str:
-        ids = {e["id"] for e in self.doc.get("elements", [])}
-        base = element_id or use
-        new_id, n = base, 2
-        while new_id in ids:
-            new_id, n = f"{base}{n}", n + 1
-        inst = {"id": new_id, "use": use, "props": props or {}}
-        self.edit(f"Add {use}", lambda: self.doc.setdefault("elements", []).append(inst))
-        return new_id
+        return self.edit(f"Add {use}", lambda: edits.add_instance(self.doc, use, element_id, props))
 
     def delete_element(self, element_id: str) -> None:
-        def fn() -> None:
-            self.doc["elements"] = [e for e in self.doc["elements"] if e["id"] != element_id]
-            self.doc["tracks"] = [
-                t
-                for t in self.doc.get("tracks", [])
-                if t["target"] != element_id and not t["target"].startswith(element_id + ".")
-            ]
-            self.doc["actions"] = [
-                a for a in self.doc.get("actions", []) if a["target"] != element_id
-            ]
-
-        self.edit(f"Delete {element_id}", fn)
+        self.edit(f"Delete {element_id}", lambda: edits.delete_instance(self.doc, element_id))
         self.selection = Selection()
         self.selection_changed.emit()
 
     def instance(self, element_id: str) -> dict | None:
-        root = element_id.split(".")[0]
-        return next((e for e in self.doc.get("elements", []) if e["id"] == root), None)
+        return edits.instance(self.doc, element_id)
 
     def add_action(self, do: str, target: str, t: float, **extra: Any) -> int:
-        action = {"at": self.timing().anchor_for_time(t), "do": do, "target": target, **extra}
-
-        def fn() -> int:
-            self.doc.setdefault("actions", []).append(action)
-            return len(self.doc["actions"]) - 1
-
-        return self.edit(f"Add {do}", fn)
+        return self.edit(
+            f"Add {do}", lambda: edits.add_action(self.doc, self.timing(), do, target, t, **extra)
+        )
 
     def add_clip(self, file: str, t: float, gain: float = 0.0) -> int:
-        clip = {"file": file, "at": self.timing().anchor_for_time(t), "gain": gain}
-
-        def fn() -> int:
-            self.doc.setdefault("audio", []).append(clip)
-            return len(self.doc["audio"]) - 1
-
-        return self.edit("Add sound", fn)
+        return self.edit(
+            "Add sound", lambda: edits.add_clip(self.doc, self.timing(), file, t, gain)
+        )
 
     def set_camera(self, t: float, values: dict[str, float], fmt: str = "horizontal") -> None:
-        def fn() -> None:
-            keys = self.doc.setdefault("camera", {}).setdefault("keys", [])
-            timing = self.timing()
-            for key in keys:
-                try:
-                    if abs(timing.resolve(key["at"]) - t) <= KEY_TOLERANCE:
-                        break
-                except (ValueError, StalePinError):
-                    continue
-            else:
-                key = {"at": timing.anchor_for_time(t)}
-                keys.append(key)
-            if fmt == "vertical":
-                key.setdefault("vertical", {}).update(values)
-            else:
-                key.update(values)
-
-        self.edit("Camera key", fn)
+        self.edit("Camera key", lambda: edits.set_camera(self.doc, self.timing(), t, values, fmt))
 
     # ------------------------------------------------------------ element library
 
@@ -649,23 +538,12 @@ class Session(QObject):
         return path
 
     def make_element(self, element_id: str, ids: list[str], where: str = "episode") -> Path:
-        insts = [i for i in self.doc["elements"] if i["id"] in ids]
-        element = element_from_instances(element_id, insts)
+        doc = copy.deepcopy(self.doc)
+        element = edits.make_element(doc, element_id, ids)
         path = self.save_element(element, where)
-        cx = sum(i.get("props", {}).get("x", 0.0) for i in insts) / max(1, len(insts))
-        cy = sum(i.get("props", {}).get("y", 0.0) for i in insts) / max(1, len(insts))
 
         def fn() -> None:
-            first = self.doc["elements"].index(insts[0])
-            self.doc["elements"] = [e for e in self.doc["elements"] if e["id"] not in ids]
-            self.doc["elements"].insert(
-                first,
-                {
-                    "id": element_id,
-                    "use": element_id,
-                    "props": {"x": round(cx, 3), "y": round(cy, 3)},
-                },
-            )
+            self.doc = doc
 
         self.edit(f"Make element {element_id}", fn)
         return path
