@@ -10,8 +10,17 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from PySide6.QtCore import QElapsedTimer, QObject, QPointF, QRectF, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPen, QPolygonF
+from PySide6.QtCore import QElapsedTimer, QEvent, QObject, QPointF, QRectF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPolygonF,
+)
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -22,6 +31,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QToolButton,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -32,7 +42,7 @@ from studio.session import Session
 
 LABEL_W = 120
 RULER_H = 22
-WORDS_H = 30
+WORDS_H = 40
 BEATS_H = 28
 ROW_H = 22
 SNAP_PX = 6
@@ -281,24 +291,41 @@ class TimelineView(QWidget):
             t += step
 
     def _paint_words(self, p: QPainter, r: Row) -> None:
+        """Each word as a bar where it is spoken; its text alternates between two lanes and is left
+        out when it would run into the previous text in its lane (zoom in to see it; hover shows it)."""
         sel = self.s.selection.words
         f = QFont(p.font())
         f.setPointSizeF(8.5)
         p.setFont(f)
+        fm = QFontMetricsF(f)
+        lane_h = (r.h - 6) / 2
+        lane_end = [-1e9, -1e9]  # where the last text drawn in each lane ends
         start, end = self.visible_range()
-        for i, w in enumerate(self.s.words):
-            if w["end"] < start or w["start"] > end:
-                continue
+        shown = [
+            (i, w) for i, w in enumerate(self.s.words) if w["end"] >= start and w["start"] <= end
+        ]
+
+        def inside(i: int) -> bool:
+            return sel is not None and min(sel) <= i <= max(sel)
+
+        p.setPen(Qt.PenStyle.NoPen)
+        for i, w in shown:  # all the bars first, so no bar covers a word's text
             x0, x1 = self.x_of(w["start"]), self.x_of(w["end"])
-            rect = QRectF(x0, r.y + 5, max(x1 - x0, 2), r.h - 10)
-            inside = sel is not None and min(sel) <= i <= max(sel)
+            p.setBrush(C("accent_dim") if inside(i) else C("panel_alt"))
+            p.drawRoundedRect(QRectF(x0, r.y + 3, max(x1 - x0, 2), r.h - 6), 3, 3)
+        for i, w in shown:
+            x0 = self.x_of(w["start"])
             spoken = w["start"] <= self.t
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(C("accent_dim") if inside else C("panel_alt"))
-            p.drawRoundedRect(rect, 3, 3)
-            p.setPen(C("text") if spoken or inside else C("muted"))
+            lane = i % 2
+            width = fm.horizontalAdvance(w["word"])
+            if x0 + 2 < lane_end[lane] + 4:
+                continue
+            lane_end[lane] = x0 + 2 + width
+            p.setPen(C("text") if spoken or inside(i) else C("muted"))
             p.drawText(
-                QRectF(x0 + 2, r.y, max(x1 - x0, 40), r.h), Qt.AlignmentFlag.AlignVCenter, w["word"]
+                QRectF(x0 + 2, r.y + 3 + lane * lane_h, width + 2, lane_h),
+                Qt.AlignmentFlag.AlignVCenter,
+                w["word"],
             )
 
     def _paint_beats(self, p: QPainter, r: Row) -> None:
@@ -527,6 +554,19 @@ class TimelineView(QWidget):
     def _scrub(self, x: float) -> None:
         self.set_playhead(self.t_of(x))
         self.playhead_moved.emit(self.t)
+
+    def event(self, e: Any) -> bool:
+        """Hovering a word shows it whole, with its time (the row leaves out words that do not fit)."""
+        if e.type() == QEvent.Type.ToolTip:
+            r = self.row_at(e.pos().y())
+            i = self.word_at_x(e.pos().x()) if r is not None and r.kind == "words" else None
+            if i is not None:
+                w = self.s.words[i]
+                QToolTip.showText(e.globalPos(), f"{w['word']}  ·  {w['start']:.2f} s", self)
+            else:
+                QToolTip.hideText()
+            return True
+        return super().event(e)
 
     def mouseMoveEvent(self, e: Any) -> None:
         x = e.position().x()
