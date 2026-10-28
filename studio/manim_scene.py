@@ -24,7 +24,7 @@ from manim import (
     BOLD,
     NORMAL,
     ORIGIN,
-    Arrow,
+    CapStyleType,
     Circle,
     Create,
     DashedLine,
@@ -53,6 +53,7 @@ from manim import (
 from studio.anchors import Timing
 from studio.episode import Episode
 from studio.evaluate import Evaluator
+from studio.geometry import polyline
 from studio.model import (
     FRAME_HEIGHT,
     FRAME_WIDTH,
@@ -134,18 +135,7 @@ def m_line(p: dict, style: dict, root: Path) -> Mobject:
 
 
 def m_arrow(p: dict, style: dict, root: Path) -> Mobject:
-    color = resolve_color(p.get("stroke"), style) or "#FFFFFF"
-    m = Arrow(
-        _xyz(p["start"]),
-        _xyz(p["end"]),
-        buff=0,
-        tip_length=p.get("tip", 0.2),
-        stroke_width=stroke_width(p.get("stroke_width"), style),
-        max_tip_length_to_length_ratio=1,
-        max_stroke_width_to_length_ratio=100,
-        color=color,
-    )
-    return m
+    return m_path({**p, "points": [p["start"], p["end"]], "corner": 0.0}, style, root)
 
 
 def m_polygon(p: dict, style: dict, root: Path) -> Mobject:
@@ -153,19 +143,32 @@ def m_polygon(p: dict, style: dict, root: Path) -> Mobject:
 
 
 def m_path(p: dict, style: dict, root: Path) -> Mobject:
-    pts = [_xyz(q) for q in p["points"]]
-    if p.get("closed"):
-        pts.append(pts[0])
+    ops, triangle = polyline(
+        p["points"], p.get("corner", 0.0), p.get("tip", 0.0), bool(p.get("closed"))
+    )
     m = VMobject()
     if p.get("smooth"):
-        m.set_points_smoothly(pts)
+        m.set_points_smoothly([_xyz(op[-1]) for op in ops])
     else:
-        m.set_points_as_corners(pts)
+        m.start_new_path(_xyz(ops[0][1]))
+        for op in ops[1:]:
+            if op[0] == "quad":
+                m.add_quadratic_bezier_curve_to(_xyz(op[1]), _xyz(op[2]))
+            else:
+                m.add_line_to(_xyz(op[1]))
     _vstyle(m, {**p, "fill": None}, style)
+    m.set_cap_style(CapStyleType.ROUND)
     if p.get("dashed"):
-        length = sum(np.linalg.norm(b - a) for a, b in zip(pts, pts[1:], strict=False))
+        length = sum(
+            np.linalg.norm(_xyz(b[-1]) - _xyz(a[-1])) for a, b in zip(ops, ops[1:], strict=False)
+        )
         m = DashedVMobject(m, num_dashes=max(2, int(length / 0.2)), dashed_ratio=0.55)
-    return m
+    if triangle is None:
+        return m
+    color = resolve_color(p.get("stroke"), style)
+    head = Polygon(*[_xyz(q) for q in triangle], stroke_width=0)
+    head.set_fill(color or "#FFFFFF", opacity=1 if color else 0)
+    return VGroup(m, head)
 
 
 def _text(p: dict, style: dict, font: str) -> Mobject:

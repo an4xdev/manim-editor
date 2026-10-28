@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from studio import theme
 from studio.check import caption_zone
 from studio.evaluate import Evaluator, there_and_back
-from studio.geometry import local_box, text_em, transform_box, union
+from studio.geometry import local_box, polyline, text_em, transform_box, union
 from studio.model import FRAME_HEIGHT, FRAME_WIDTH, ModelError, Node, resolve_color, stroke_width
 from studio.session import Session
 from studio.shorts import safe_zones
@@ -129,22 +129,7 @@ def q_line(p: QPainter, props: dict, style: dict, o: float, prog: float | None) 
 
 
 def q_arrow(p: QPainter, props: dict, style: dict, o: float, prog: float | None) -> None:
-    (x0, y0), (x1, y1) = props["start"], props["end"]
-    f = prog if prog is not None else 1.0
-    x1, y1 = x0 + (x1 - x0) * f, y0 + (y1 - y0) * f
-    q_line(p, {**props, "end": [x1, y1], "dashed": False}, style, o, None)
-    ang = math.atan2(y1 - y0, x1 - x0)
-    tip = props.get("tip", 0.2)
-    pts = [
-        QPointF(x1, y1),
-        QPointF(x1 - tip * math.cos(ang - 0.45), y1 - tip * math.sin(ang - 0.45)),
-        QPointF(x1 - tip * math.cos(ang + 0.45), y1 - tip * math.sin(ang + 0.45)),
-    ]
-    c = qcolor(props.get("stroke"), style, o)
-    p.setPen(Qt.PenStyle.NoPen)
-    if c is not None:
-        p.setBrush(c)
-        p.drawPolygon(QPolygonF(pts))
+    q_path(p, {**props, "points": [props["start"], props["end"]], "corner": 0.0}, style, o, prog)
 
 
 def q_polygon(p: QPainter, props: dict, style: dict, o: float, prog: float | None) -> None:
@@ -155,7 +140,17 @@ def q_polygon(p: QPainter, props: dict, style: dict, o: float, prog: float | Non
 
 
 def q_path(p: QPainter, props: dict, style: dict, o: float, prog: float | None) -> None:
-    path = _poly_path(props["points"], closed=bool(props.get("closed")))
+    ops, triangle = polyline(
+        props["points"], props.get("corner", 0.0), props.get("tip", 0.0), bool(props.get("closed"))
+    )
+    path = QPainterPath()
+    for op in ops:
+        if op[0] == "move":
+            path.moveTo(QPointF(*op[1]))
+        elif op[0] == "quad":
+            path.quadTo(QPointF(*op[1]), QPointF(*op[2]))
+        else:
+            path.lineTo(QPointF(*op[1]))
     p.setBrush(Qt.BrushStyle.NoBrush)
     if prog is not None and prog < 1:
         # dashed paths: draw the dashes only up to the progress
@@ -168,6 +163,11 @@ def q_path(p: QPainter, props: dict, style: dict, o: float, prog: float | None) 
         path = sub
     p.setPen(_pen(props, style, o))
     p.drawPath(path)
+    c = qcolor(props.get("stroke"), style, o)
+    if triangle and c is not None and (prog is None or prog >= 1):
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(c)
+        p.drawPolygon(QPolygonF([QPointF(*q) for q in triangle]))
 
 
 def _q_text(

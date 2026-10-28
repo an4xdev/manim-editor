@@ -82,3 +82,47 @@ def inside(
     a: tuple[float, float, float, float], b: tuple[float, float, float, float], tol: float = 1e-6
 ) -> bool:
     return a[0] >= b[0] - tol and a[1] >= b[1] - tol and a[2] <= b[2] + tol and a[3] <= b[3] + tol
+
+
+TIP_WIDTH = 0.9  # a tip's width as a fraction of its length
+
+
+def polyline(
+    points: list, corner: float = 0.0, tip: float = 0.0, closed: bool = False
+) -> tuple[list[tuple], list[tuple[float, float]] | None]:
+    """A polyline with joins rounded to `corner` and, when `tip` > 0, a filled tip of that length
+    at the end, shared by both renderers. Returns the drawing ops (("move", p), ("line", p),
+    ("quad", control, p)) and the tip's triangle (or None); the line stops at the tip's base."""
+    pts = [(float(p[0]), float(p[1])) for p in points]
+    if closed and pts:
+        pts.append(pts[0])
+    if len(pts) < 2:
+        return [("move", pts[0])] if pts else [], None
+    triangle = None
+    if tip > 0 and not closed:
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        d = math.hypot(x1 - x0, y1 - y0)
+        if d > 1e-9:
+            ux, uy = (x1 - x0) / d, (y1 - y0) / d
+            length = min(tip, d)
+            bx, by = x1 - ux * length, y1 - uy * length
+            half = length * TIP_WIDTH / 2
+            triangle = [
+                (x1, y1),
+                (bx - uy * half, by + ux * half),
+                (bx + uy * half, by - ux * half),
+            ]
+            # a hair into the tip so the round cap does not poke past it nor leave a gap
+            pts[-1] = (bx + ux * length * 0.1, by + uy * length * 0.1)
+    ops: list[tuple] = [("move", pts[0])]
+    for i in range(1, len(pts) - 1):
+        (ax, ay), (vx, vy), (cx, cy) = pts[i - 1], pts[i], pts[i + 1]
+        d0, d1 = math.hypot(vx - ax, vy - ay), math.hypot(cx - vx, cy - vy)
+        r = min(corner, d0 / 2, d1 / 2)
+        if r <= 1e-9:
+            ops.append(("line", (vx, vy)))
+            continue
+        ops.append(("line", (vx + (ax - vx) * r / d0, vy + (ay - vy) * r / d0)))
+        ops.append(("quad", (vx, vy), (vx + (cx - vx) * r / d1, vy + (cy - vy) * r / d1)))
+    ops.append(("line", pts[-1]))
+    return ops, triangle
