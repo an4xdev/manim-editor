@@ -459,8 +459,16 @@ class MainWindow(QMainWindow):
         ep = self.s.episode
         titles, targets = ep.titles(), ep.targets()
         self.scene_list.blockSignals(True)
-        self.scene_list.clear()
-        for scene in self.s.scenes():
+        scenes = self.s.scenes()
+        # Rebuilding the list while it handles a click resets its scroll and lands the click on
+        # another scene: when the scenes are the same, update the items in place.
+        same = [
+            self.scene_list.item(i).data(Qt.ItemDataRole.UserRole)
+            for i in range(self.scene_list.count())
+        ] == scenes
+        if not same:
+            self.scene_list.clear()
+        for row, scene in enumerate(scenes):
             data = ep.words(scene)
             dur = f"{data['duration']:.1f} s" if data else "no audio"
             target = f" / {targets[scene]} s" if scene in targets else ""
@@ -474,19 +482,18 @@ class MainWindow(QMainWindow):
                 marks.append("⚠ length")
             if not ep.scene_path(scene).exists():
                 marks.append("○ no scene")
-            item = QListWidgetItem(
-                f"{scene}  {titles.get(scene, '')}\n{dur}{target}  {'  '.join(marks)}"
-            )
+            text = f"{scene}  {titles.get(scene, '')}\n{dur}{target}  {'  '.join(marks)}"
+            item = self.scene_list.item(row) if same else QListWidgetItem()
+            item.setText(text)
             item.setData(Qt.ItemDataRole.UserRole, scene)
-            if length:
-                item.setToolTip(f"The voice-over is {length}")
-            if marks:
-                item.setForeground(QColor(theme.TOKENS["warn"]))
-            self.scene_list.addItem(item)
+            item.setToolTip(f"The voice-over is {length}" if length else "")
+            item.setForeground(QColor(theme.TOKENS["warn"] if marks else theme.TOKENS["text"]))
+            font = item.font()
+            font.setBold(scene == self.s.scene)
+            item.setFont(font)
+            if not same:
+                self.scene_list.addItem(item)
             if scene == self.s.scene:
-                font = item.font()
-                font.setBold(True)
-                item.setFont(font)
                 self.scene_list.setCurrentItem(item)
         self.scene_list.blockSignals(False)
         self.thumb_list.blockSignals(True)

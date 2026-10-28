@@ -375,3 +375,13 @@ def test_voice_plays_from_the_playhead(win, qtbot):
     position = voice.position()
     win.toggle_play()
     assert position > 4500
+
+
+def test_switching_scenes_keeps_the_list_items(win):
+    # rebuilding the list during a click reset its scroll and opened another scene
+    before = [win.scene_list.item(i) for i in range(win.scene_list.count())]
+    win.open_scene("S02")
+    assert [win.scene_list.item(i) for i in range(win.scene_list.count())] == before
+    assert win.scene_list.currentItem().data(Qt.ItemDataRole.UserRole) == "S02"
+    assert win.scene_list.currentItem().font().bold()
+    assert not win.scene_list.item(0).font().bold()
