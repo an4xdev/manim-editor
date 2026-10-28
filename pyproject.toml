@@ -20,7 +20,7 @@ tts = [
     "kokoro>=0.9",
     "misaki[en]>=0.9",
     # misaki's English G2P loads this spaCy model; without it it downloads it at first run
-    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+    "en-core-web-sm>=3.8",
 ]
 
 [dependency-groups]
@@ -73,3 +73,6 @@ disable_error_code = ["func-returns-value", "misc", "union-attr"]
 testpaths = ["tests"]
 markers = ["render: renders with Manim and ffmpeg (slow)"]
 addopts = "-m 'not render'"
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
