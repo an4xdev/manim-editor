@@ -39,6 +39,7 @@ studio-render = "studio.render:main"
 studio-shorts = "studio.shorts:main"
 studio-build = "studio.build:main"
 studio-check = "studio.check:main"
+studio-thumbnail = "studio.thumbnails:main"
 studio-mcp = "studio.mcp_server:main"
 
 [build-system]

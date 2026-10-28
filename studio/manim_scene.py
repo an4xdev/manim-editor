@@ -2,8 +2,9 @@
 """JsonScene: builds a Manim scene from a scene document.
 
 Manim passes no parameters of ours to a scene, so it reads the environment:
-SCENE_JSON (path to scenes/SNN.json), FORMAT (horizontal | vertical), CAPTIONS (1 | 0),
-and STILL_AT (seconds; stop there, for `manim -s`).
+SCENE_JSON (path to scenes/SNN.json or thumbnails/<id>.json), FORMAT (horizontal | vertical),
+CAPTIONS (1 | 0), STILL_AT (seconds; stop there, for `manim -s`) and PIXELS (`WxH`, an exact
+pixel size, for thumbnails).
 
 Every frame, one updater asks evaluate.state_at for the scene time and rebuilds the
 picture from cached primitives, so the canvas and Manim agree on where things are. Actions
@@ -68,13 +69,27 @@ log = logging.getLogger("studio")
 CAPTION_LINE_CHARS = 42
 
 
+def parse_pixels(text: str | None) -> tuple[int, int] | None:
+    """`1280x720` -> (1280, 720); None when unset or malformed."""
+    try:
+        w, h = (int(v) for v in (text or "").lower().split("x"))
+    except ValueError:
+        return None
+    return (w, h) if w > 0 and h > 0 else None
+
+
 def configure(fmt: str) -> None:
-    """Pixel size and frame width for the format; the quality flag set pixel_height."""
-    h = config.pixel_height
-    if fmt == "vertical":
-        config.pixel_width = int(round(h * 9 / 16 / 2) * 2)
+    """Pixel size and frame width for the format; the quality flag set pixel_height, PIXELS
+    (thumbnails) sets both."""
+    pixels = parse_pixels(os.environ.get("PIXELS"))
+    if pixels:
+        config.pixel_width, config.pixel_height = pixels
     else:
-        config.pixel_width = int(round(h * 16 / 9 / 2) * 2)
+        h = config.pixel_height
+        if fmt == "vertical":
+            config.pixel_width = int(round(h * 9 / 16 / 2) * 2)
+        else:
+            config.pixel_width = int(round(h * 16 / 9 / 2) * 2)
     config.frame_height = FRAME_HEIGHT
     config.frame_width = FRAME_WIDTH[fmt]
 

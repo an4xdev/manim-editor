@@ -96,7 +96,12 @@ def manim_env(
 
 
 def _run_manim(
-    ep: Episode, job: Job, quality: str, log: Path, still_at: float | None = None
+    ep: Episode,
+    job: Job,
+    quality: str,
+    log: Path,
+    still_at: float | None = None,
+    extra_env: dict[str, str] | None = None,
 ) -> Path:
     log.parent.mkdir(parents=True, exist_ok=True)
     (ep.media / "studio").mkdir(parents=True, exist_ok=True)
@@ -105,7 +110,10 @@ def _run_manim(
         with open(log, "w", encoding="utf-8") as f:
             proc = subprocess.run(
                 manim_command(quality, tmp, job.scene, still=still_at is not None),
-                env=manim_env(ep, job.scene, job.fmt, job.captions, still_at),
+                env={
+                    **manim_env(ep, job.scene, job.fmt, job.captions, still_at),
+                    **(extra_env or {}),
+                },
                 stdout=f,
                 stderr=subprocess.STDOUT,
                 cwd=ep.root,

@@ -29,3 +29,38 @@ def test_new_thumbnail_rejects_bad_or_taken_names(qapp, demo):
     s.new_thumbnail("cover")
     with pytest.raises(ValueError):
         s.new_thumbnail("cover")
+
+
+def test_parse_pixels():
+    from studio.manim_scene import parse_pixels
+
+    assert parse_pixels("1280x720") == (1280, 720)
+    assert parse_pixels("1080X1920") == (1080, 1920)
+    assert parse_pixels("") is None and parse_pixels(None) is None
+    assert parse_pixels("12x") is None and parse_pixels("0x5") is None
+
+
+def test_formats_follow_the_document(demo):
+    from studio.episode import Episode
+    from studio.thumbnails import formats
+
+    assert formats(Episode(demo), "main") == ["horizontal", "vertical"]
+
+
+def test_cli_rejects_unknown_names(demo, capsys):
+    from studio.thumbnails import main
+
+    assert main([str(demo), "nope"]) == 2
+    assert "no such thumbnail" in capsys.readouterr().err
+
+
+@pytest.mark.render
+def test_render_demo_thumbnails(demo):
+    from PySide6.QtGui import QImage
+
+    from studio.episode import Episode
+    from studio.thumbnails import render_all
+
+    paths = render_all(Episode(demo), "main")
+    sizes = [(QImage(str(p)).width(), QImage(str(p)).height()) for p in paths]
+    assert sizes == [(1280, 720), (1080, 1920)]
