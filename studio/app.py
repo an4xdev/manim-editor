@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -110,6 +111,22 @@ class MainWindow(QMainWindow):
         self._log_handler = logs.attach(self.log_bridge)
         log.info(f"open episode {self.s.episode.root}")
         self.apply_prefs()
+        self.save_label = QLabel("")
+        self.save_label.setObjectName("muted")
+        self.save_label.setToolTip("Every change is saved at once; Ctrl+Z undoes")
+        self.statusBar().addPermanentWidget(self.save_label)
+        self.s.saved.connect(
+            lambda: (
+                self.save_label.setStyleSheet(""),
+                self.save_label.setText(f"Saved {time.strftime('%H:%M:%S')}"),
+            )
+        )
+        self.s.conflict.connect(
+            lambda _m: (
+                self.save_label.setStyleSheet(f"color: {theme.TOKENS['error']};"),
+                self.save_label.setText("Conflict — not saved"),
+            )
+        )
         self.statusBar().showMessage("Ready")
         settings = QSettings("Studio", "Studio")
         if settings.value("geometry"):

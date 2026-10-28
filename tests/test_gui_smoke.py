@@ -326,3 +326,10 @@ def test_second_click_selects_a_part_and_esc_goes_back(win, qtbot):
     assert win.s.selection.element == "window"
     dlg = ControlsDialog(win)
     assert dlg.table.rowCount() == len(CONTROLS) > 20
+
+
+def test_save_indicator(win):
+    win.s.edit("move", lambda: win.canvas._apply("timer", {"x": 0.5, "y": -1.0}))
+    assert win.save_label.text().startswith("Saved ")
+    win.s.conflict.emit("test")
+    assert "not saved" in win.save_label.text()

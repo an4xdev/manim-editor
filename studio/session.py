@@ -88,6 +88,7 @@ class Session(QObject):
     conflict = Signal(str)  # message; the banner offers keep mine / take disk
     selection_changed = Signal()
     message = Signal(str)
+    saved = Signal()  # the open scene's files on disk match memory
 
     def __init__(self, root: Path | str):
         super().__init__()
@@ -340,6 +341,7 @@ class Session(QObject):
         if timing.get(scene) != self.timing_data:
             timing[scene] = self.timing_data
             self._write(ep.timing_path, dump_json(timing))
+        self.saved.emit()
 
     # ------------------------------------------------------------ beats and pins
 
