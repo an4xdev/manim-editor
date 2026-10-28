@@ -153,3 +153,6 @@ arrow. For 9:16 add `"vertical"` to `formats` and a key at `{"seconds": 0}` per 
 `vertical` override. Write it with `write_scene` (or the file), check with
 `studio-check <episode> <name>`, look with `render_thumbnail` (or
 `studio-thumbnail <episode> <name>` and read the PNGs), then commit the thumbnail.
+
+## Learnings
+- 2026-10-28: lay a scene out for both formats from the start (`"formats": ["horizontal", "vertical"]`, `vertical` on the keys). A scene written for 16:9 alone shows its 16:9 positions in 9:16, cut to the middle 4.5 units.
