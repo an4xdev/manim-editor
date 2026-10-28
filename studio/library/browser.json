@@ -6,7 +6,8 @@
   "title": {"type": "string", "default": "Example"},
   "url": {"type": "string", "default": "https://example.com/"},
   "page": {"type": "color", "default": "#F4F1EA"},
-  "label": {"type": "string", "default": "Click me"}
+  "label": {"type": "string", "default": "Click me"},
+  "button_y": {"type": "number", "default": -0.4}
  },
  "children": [
   {"id": "frame", "use": "rect", "props": {"width": 5.0, "height": 3.4, "corner": 0.16, "fill": "#1E1F24", "stroke": "#3A3C44", "stroke_width": 3}},
@@ -27,8 +28,8 @@
   {"id": "underline", "use": "line", "props": {"start": [-1.25, 0.86], "end": [1.85, 0.86], "stroke": "$color", "stroke_width": 3}},
   {"id": "avatar", "use": "circle", "props": {"radius": 0.13, "fill": "$color", "fill_opacity": 0.8, "stroke": null, "x": 2.3, "y": 1.06}},
   {"id": "content", "use": "rect", "props": {"width": 4.8, "height": 2.45, "corner": 0.08, "fill": "$page", "stroke": null, "y": -0.4}},
-  {"id": "button", "use": "rect", "props": {"width": 1.9, "height": 0.56, "corner": 0.1, "fill": "$color", "stroke": "#1E1F24", "stroke_width": 3, "y": -0.4}},
-  {"id": "label", "use": "text", "props": {"text": "$label", "size": 24, "weight": "bold", "fill": "#1E1F24", "y": -0.4}}
+  {"id": "button", "use": "rect", "props": {"width": 1.9, "height": 0.56, "corner": 0.1, "fill": "$color", "stroke": "#1E1F24", "stroke_width": 3, "y": "$button_y"}},
+  {"id": "label", "use": "text", "props": {"text": "$label", "size": 24, "weight": "bold", "fill": "#1E1F24", "y": "$button_y"}}
  ],
  "note": ""
 }
