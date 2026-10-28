@@ -103,7 +103,11 @@ Primitives: `rect` (width, height, corner, fill, fill_opacity, stroke, stroke_wi
 stroke_width, dashed / tip; an arrow is thick, 6, with a 0.3 filled tip by default),
 `polygon` (points, fill, stroke), `path` (points, closed, dashed, smooth, corner: radius of
 rounded joins, tip: a filled arrow tip at the end, stroke), `text` / `mono` (text, size, fill, weight), `image` / `svg` (file
-in `assets/`, height), `group` (children).
+in `assets/`, height; an image with `width` is cropped to fill width × height, its middle
+`focus` of the way down the picture), `group` (children). `line`, `arrow` and `path` draw only the part from `draw_from` to
+`draw_to` (fractions of their length, keyable): key both forward on a bright copy of a line
+for a flash running along it, `draw_to` 0 → 1 to draw a line over a long stretch, a short
+window behind a moving dot for a trail.
 
 Use a library element (`browser`, `card`, `code_card`, `badge`, `chip`, `tag`, `router`,
 `packet`, `cursor`, `computer`, `server`) or one in the episode's `elements/` when the thing

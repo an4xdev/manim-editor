@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from studio import theme
 from studio.check import caption_zone
 from studio.evaluate import Evaluator, there_and_back
-from studio.geometry import local_box, polyline, text_em, transform_box, union
+from studio.geometry import cover_crop, local_box, polyline, text_em, transform_box, trimmed, union
 from studio.model import FRAME_HEIGHT, FRAME_WIDTH, ModelError, Node, resolve_color, stroke_width
 from studio.session import Session
 from studio.shorts import safe_zones
@@ -122,7 +122,16 @@ def _poly_path(points: list, closed: bool = False) -> QPainterPath:
 
 
 def q_line(p: QPainter, props: dict, style: dict, o: float, prog: float | None) -> None:
-    path = _poly_path([props["start"], props["end"]])
+    (x0, y0), (x1, y1) = props["start"], props["end"]
+    if part := trimmed(props):
+        a, b = part
+        x0, y0, x1, y1 = (
+            x0 + (x1 - x0) * a,
+            y0 + (y1 - y0) * a,
+            x0 + (x1 - x0) * b,
+            y0 + (y1 - y0) * b,
+        )
+    path = _poly_path([[x0, y0], [x1, y1]])
     p.setBrush(Qt.BrushStyle.NoBrush)
     p.setPen(_pen(props, style, o, prog, _path_length(path)))
     p.drawPath(path)
@@ -151,6 +160,14 @@ def q_path(p: QPainter, props: dict, style: dict, o: float, prog: float | None) 
             path.quadTo(QPointF(*op[1]), QPointF(*op[2]))
         else:
             path.lineTo(QPointF(*op[1]))
+    if part := trimmed(props):
+        n = 64
+        pts = [path.pointAtPercent(part[0] + (part[1] - part[0]) * i / n) for i in range(n + 1)]
+        path = QPainterPath(pts[0])
+        for q in pts[1:]:
+            path.lineTo(q)
+        if part[1] < 1:
+            triangle = None
     p.setBrush(Qt.BrushStyle.NoBrush)
     if prog is not None and prog < 1:
         # dashed paths: draw the dashes only up to the progress
@@ -238,7 +255,12 @@ def q_image(
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawRect(QRectF(-h / 2, -h / 2, h, h))
         return
-    w = h * img.width() / max(1, img.height())
+    if props.get("width"):
+        w = props["width"]
+        left, top, cw, ch = cover_crop(img.width(), img.height(), w / h, props.get("focus", 0.5))
+        img = img.copy(left, top, cw, ch)
+    else:
+        w = h * img.width() / max(1, img.height())
     p.save()
     p.setOpacity(p.opacity() * o)
     p.scale(1, -1)

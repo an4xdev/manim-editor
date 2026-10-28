@@ -39,6 +39,9 @@ def local_box(kind: str, props: dict[str, Any]) -> tuple[float, float, float, fl
     if kind in ("text", "mono"):
         w, h = text_size(kind, props)
         return -w / 2, -h / 2, w / 2, h / 2
+    if kind == "image" and props.get("width"):
+        w, h = props["width"], props["height"]
+        return -w / 2, -h / 2, w / 2, h / 2
     if kind in ("image", "svg"):
         h = props["height"]
         return -h / 2, -h / 2, h / 2, h / 2  # aspect unknown without the file
@@ -126,3 +129,23 @@ def polyline(
         ops.append(("quad", (vx, vy), (vx + (cx - vx) * r / d1, vy + (cy - vy) * r / d1)))
     ops.append(("line", pts[-1]))
     return ops, triangle
+
+
+def cover_crop(
+    width: int, height: int, aspect: float, focus: float = 0.5
+) -> tuple[int, int, int, int]:
+    """(left, top, w, h) of the largest `aspect` (w / h) window of a width × height picture:
+    centred across, and down the picture with its middle at `focus` (0 top, 1 bottom)."""
+    if width / height > aspect:
+        w = round(height * aspect)
+        return (width - w) // 2, 0, w, height
+    h = round(width / aspect)
+    top = round(height * focus - h / 2)
+    return 0, max(0, min(height - h, top)), width, h
+
+
+def trimmed(props: dict) -> tuple[float, float] | None:
+    """The drawn part of a line or path as fractions of its length, or None when it is whole."""
+    a = max(0.0, min(1.0, float(props.get("draw_from", 0.0))))
+    b = max(a, min(1.0, float(props.get("draw_to", 1.0))))
+    return None if a <= 0 and b >= 1 else (a, b)

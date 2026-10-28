@@ -51,6 +51,8 @@ PRIMITIVES: dict[str, dict[str, Any]] = {
         "stroke": "text",
         "stroke_width": None,
         "dashed": False,
+        "draw_from": 0.0,
+        "draw_to": 1.0,
     },
     "arrow": {
         "start": [-1.0, 0.0],
@@ -58,6 +60,8 @@ PRIMITIVES: dict[str, dict[str, Any]] = {
         "stroke": "text",
         "stroke_width": 6,
         "tip": 0.3,
+        "draw_from": 0.0,
+        "draw_to": 1.0,
     },
     "polygon": {
         "points": [[-0.5, -0.5], [0.5, -0.5], [0.0, 0.5]],
@@ -73,12 +77,14 @@ PRIMITIVES: dict[str, dict[str, Any]] = {
         "smooth": False,
         "corner": 0.0,
         "tip": 0.0,
+        "draw_from": 0.0,
+        "draw_to": 1.0,
         "stroke": "text",
         "stroke_width": None,
     },
     "text": {"text": "Text", "size": 36, "fill": "text", "weight": "normal"},
     "mono": {"text": "0.0", "size": 36, "fill": "text", "weight": "normal"},
-    "image": {"file": "", "height": 2.0},
+    "image": {"file": "", "height": 2.0, "width": 0.0, "focus": 0.5},
     "svg": {"file": "", "height": 2.0, "fill": None},
     "group": {},
 }

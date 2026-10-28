@@ -25,3 +25,20 @@ def test_polyline_tip_shortens_the_line():
 def test_polyline_closed_has_no_tip():
     _, tri = polyline([[0, 0], [1, 0], [1, 1]], tip=0.3, closed=True)
     assert tri is None
+
+
+def test_cover_crop():
+    from studio.geometry import cover_crop
+
+    assert cover_crop(1000, 1000, 2.0, 0.45) == (0, 200, 1000, 500)
+    assert cover_crop(1000, 1000, 2.0, 0.0) == (0, 0, 1000, 500)  # clamped to the picture
+    assert cover_crop(1000, 500, 1.0) == (250, 0, 500, 500)
+
+
+def test_trimmed():
+    from studio.geometry import trimmed
+
+    assert trimmed({}) is None
+    assert trimmed({"draw_from": 0.0, "draw_to": 1.0}) is None
+    assert trimmed({"draw_from": 0.7, "draw_to": 0.4}) == (0.7, 0.7)
+    assert trimmed({"draw_to": 1.5, "draw_from": 0.2}) == (0.2, 1.0)

@@ -53,7 +53,7 @@ from manim import (
 from studio.anchors import Timing
 from studio.episode import Episode
 from studio.evaluate import Evaluator
-from studio.geometry import polyline
+from studio.geometry import cover_crop, polyline, trimmed
 from studio.model import (
     FRAME_HEIGHT,
     FRAME_WIDTH,
@@ -130,7 +130,10 @@ def _xyz(pt: list) -> np.ndarray:
 
 def m_line(p: dict, style: dict, root: Path) -> Mobject:
     cls = DashedLine if p.get("dashed") else Line
-    m = cls(_xyz(p["start"]), _xyz(p["end"]))
+    start, end = _xyz(p["start"]), _xyz(p["end"])
+    if part := trimmed(p):
+        start, end = start + (end - start) * part[0], start + (end - start) * part[1]
+    m = cls(start, end)
     return _vstyle(m, {**p, "fill": None}, style)
 
 
@@ -156,6 +159,19 @@ def m_path(p: dict, style: dict, root: Path) -> Mobject:
                 m.add_quadratic_bezier_curve_to(_xyz(op[1]), _xyz(op[2]))
             else:
                 m.add_line_to(_xyz(op[1]))
+    if part := trimmed(p):
+        # by length, as the canvas does; Manim's own partials go by curve index
+        n = 64
+        whole = m
+        m = VMobject()
+        m.set_points_as_corners(
+            [
+                whole.point_from_proportion(part[0] + (part[1] - part[0]) * i / n)
+                for i in range(n + 1)
+            ]
+        )
+        if part[1] < 1:
+            triangle = None
     _vstyle(m, {**p, "fill": None}, style)
     m.set_cap_style(CapStyleType.ROUND)
     if p.get("dashed"):
@@ -195,8 +211,17 @@ def _asset(root: Path, name: str) -> str:
 
 
 def m_image(p: dict, style: dict, root: Path) -> Mobject:
-    m = ImageMobject(_asset(root, p["file"]))
-    m.height = p["height"]
+    if not p.get("width"):
+        m = ImageMobject(_asset(root, p["file"]))
+        m.height = p["height"]
+        return m
+    from PIL import Image
+
+    photo = Image.open(_asset(root, p["file"])).convert("RGBA")
+    left, top, w, h = cover_crop(*photo.size, p["width"] / p["height"], p.get("focus", 0.5))
+    m = ImageMobject(np.array(photo.crop((left, top, left + w, top + h))))
+    m.stretch_to_fit_width(p["width"])
+    m.stretch_to_fit_height(p["height"])
     return m
 
 
