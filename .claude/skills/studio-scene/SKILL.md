@@ -134,3 +134,13 @@ continuation lines five spaces). Pins live in `timing.json`:
 `from`/`to` inclusive word indexes into `audio/SNN.json`. When beats are added, removed or
 reordered, renumber the pins with them. A pin whose words no longer match is stale: the
 scene will not render until it is re-pinned.
+
+## Thumbnails
+
+A thumbnail is `thumbnails/<name>.json` (lowercase name): the scene format for one frame, no
+beats, pins, voice, actions or sounds. Build it from the episode's elements, text and arrows
+in `style.json`'s colours: a short, large title (readable at 320x180), one or two elements, an
+arrow. For 9:16 add `"vertical"` to `formats` and a key at `{"seconds": 0}` per element with a
+`vertical` override. Write it with `write_scene` (or the file), check with
+`studio-check <episode> <name>`, look with `render_thumbnail` (or
+`studio-thumbnail <episode> <name>` and read the PNGs), then commit the thumbnail.

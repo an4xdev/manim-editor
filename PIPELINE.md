@@ -22,7 +22,11 @@ Every command takes the episode folder first. `demo/` is a small episode to try 
    `"vertical"` in `formats`) or its `--no-captions` render (the rest, cropped per beat).
 9. **Everything at once**: `uv run studio-build <episode> -q l` — missing audio, the film with
    `.srt` and chapters, the renders the clips need, and the clips; stops at the first failure.
-10. **Music** (optional): `"music": {"file": "sounds/bed.mp3", "gain": -18, "duck": -12}` in
+10. **Thumbnails**: in the app, Thumbnails → **+** makes a blank frame in the episode's style;
+   lay it out with the same elements, text and arrows (9:16 too if wanted), then the camera
+   button, or `uv run studio-thumbnail <episode> [name ...]` → `media/thumbnails/<name>.png`
+   (1280×720) and `<name>_vertical.png` (1080×1920).
+11. **Music** (optional): `"music": {"file": "sounds/bed.mp3", "gain": -18, "duck": -12}` in
    `style.json`; mixed under the film and cut to each clip's time, ducked under the voice.
 
 ## The app
