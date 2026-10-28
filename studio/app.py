@@ -484,6 +484,9 @@ class MainWindow(QMainWindow):
                 item.setForeground(QColor(theme.TOKENS["warn"]))
             self.scene_list.addItem(item)
             if scene == self.s.scene:
+                font = item.font()
+                font.setBold(True)
+                item.setFont(font)
                 self.scene_list.setCurrentItem(item)
         self.scene_list.blockSignals(False)
         self.thumb_list.blockSignals(True)

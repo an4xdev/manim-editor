@@ -67,6 +67,7 @@ QListWidget::item:hover, QTreeWidget::item:hover {{ background: {t["panel_alt"]}
 QListWidget::item:selected, QTreeWidget::item:selected, QTableWidget::item:selected {{
   background: {t["accent_dim"]}; color: {t["text"]};
 }}
+QListWidget::item:selected {{ border-left: 3px solid {t["accent"]}; }}
 QHeaderView::section {{ background: {t["panel_alt"]}; border: none; padding: 4px 6px; color: {t["muted"]}; }}
 QTableWidget {{ gridline-color: {t["border"]}; }}
 QScrollBar:vertical, QScrollBar:horizontal {{ background: {t["panel"]}; border: none; width: 10px; height: 10px; }}
