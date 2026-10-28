@@ -20,6 +20,7 @@ SECTION_RE = re.compile(r"^## (S\d\d) .*?\n(.*?)(?=^## |\Z)", flags=re.S | re.M)
 TITLE_RE = re.compile(r"^## (S\d\d) — (.+)$", flags=re.M)
 TARGET_RE = re.compile(r"^\| (S\d\d) \| (\d+) s \|", flags=re.M)
 HEADING_RE = re.compile(r"^## (S\d\d) .*$")
+THUMB_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")  # thumbnails/<id>.json; scenes are SNN
 TARGET_TOLERANCE = 0.15  # a recording further off its target than this is flagged
 
 
@@ -233,7 +234,19 @@ class Episode:
         return self.root / "media"
 
     def scene_path(self, scene: str) -> Path:
+        """scenes/SNN.json, or thumbnails/<id>.json for a thumbnail id."""
+        if is_thumbnail(scene):
+            return self.root / "thumbnails" / f"{scene}.json"
         return self.root / "scenes" / f"{scene}.json"
+
+    def thumbnails(self) -> list[str]:
+        """Thumbnail documents in thumbnails/, sorted."""
+        folder = self.root / "thumbnails"
+        return sorted(p.stem for p in folder.glob("*.json") if is_thumbnail(p.stem))
+
+    def thumbnail_png(self, thumb: str, fmt: str = "horizontal") -> Path:
+        suffix = "" if fmt == "horizontal" else f"_{fmt}"
+        return self.media / "thumbnails" / f"{thumb}{suffix}.png"
 
     def audio_wav(self, scene: str) -> Path:
         return self.root / "audio" / f"{scene}.wav"
@@ -337,3 +350,7 @@ def length_off_target(duration: float, target: float) -> float | None:
 
 def off_target_text(off: float, target: float) -> str:
     return f"{abs(off):.0%} {'short of' if off < 0 else 'over'} the {target:g} s target"
+
+
+def is_thumbnail(doc_id: str) -> bool:
+    return bool(THUMB_ID_RE.match(doc_id))

@@ -23,6 +23,7 @@ from studio.episode import (
     atomic_write,
     beats_version,
     dump_json,
+    is_thumbnail,
     pin_is_stale,
     pin_text,
     renumber_pins,
@@ -34,6 +35,7 @@ from studio.model import (
     element_from_instances,
     element_text,
     new_scene,
+    new_thumbnail,
     scene_text,
 )
 
@@ -121,12 +123,19 @@ class Session(QObject):
         ep = self.episode
         paths = [ep.lector_path, ep.animations_path, ep.timing_path, ep.root / "style.json"]
         paths += list((ep.root / "scenes").glob("*.json"))
+        paths += list((ep.root / "thumbnails").glob("*.json"))
         paths += list((ep.root / "audio").glob("*.json"))
         paths += list((ep.root / "elements").glob("*.json"))
         files = [str(p) for p in paths if p.exists()]
         dirs = [
             str(d)
-            for d in (ep.root, ep.root / "scenes", ep.root / "audio", ep.root / "elements")
+            for d in (
+                ep.root,
+                ep.root / "scenes",
+                ep.root / "thumbnails",
+                ep.root / "audio",
+                ep.root / "elements",
+            )
             if d.exists()
         ]
         if self.watcher.files():
@@ -223,7 +232,7 @@ class Session(QObject):
             text = path.read_text(encoding="utf-8")
             self.doc = json.loads(text)
         else:
-            self.doc = new_scene(scene)
+            self.doc = new_thumbnail(scene) if is_thumbnail(scene) else new_scene(scene)
         self.beats = ep.all_beats().get(scene, [])
         self._beats_version = beats_version(self.beats)
         self.timing_data = ep.scene_timing(scene)
@@ -238,6 +247,22 @@ class Session(QObject):
             self.undo.clear()
         self.changed.emit("scene")
         self.selection_changed.emit()
+
+    @property
+    def is_thumbnail(self) -> bool:
+        """A thumbnail is open: one frame, no beats, pins or voice."""
+        return self.scene is not None and is_thumbnail(self.scene)
+
+    def new_thumbnail(self, thumb: str) -> None:
+        """Create a blank thumbnail document and open it."""
+        if not is_thumbnail(thumb):
+            raise ValueError(f"{thumb!r}: lowercase letters, digits, - and _ (start with a letter)")
+        path = self.episode.scene_path(thumb)
+        if path.exists():
+            raise ValueError(f"thumbnail {thumb!r} exists")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._write(path, scene_text(new_thumbnail(thumb)))
+        self.open_scene(thumb)
 
     @property
     def words(self) -> list[dict]:
@@ -360,6 +385,9 @@ class Session(QObject):
             self._write(path, text)
             if str(path) not in self.watcher.files():
                 self.watcher.addPath(str(path))
+        if is_thumbnail(scene):  # a thumbnail has no beats or pins
+            self.saved.emit()
+            return
         on_disk = ep.all_beats().get(scene, [])
         if on_disk != self.beats:
             if not force and beats_version(on_disk) != self._beats_version:

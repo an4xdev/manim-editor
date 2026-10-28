@@ -231,6 +231,15 @@ def new_scene(scene_id: str) -> dict:
     }
 
 
+def new_thumbnail(thumb_id: str) -> dict:
+    """A blank thumbnail: a one-frame document with no captions."""
+    return {
+        **new_scene(thumb_id),
+        "duration": 1,
+        "captions": {"horizontal": "none", "vertical": "none"},
+    }
+
+
 # ---------------------------------------------------------------- style
 
 
