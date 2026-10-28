@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -33,6 +34,7 @@ DEFAULTS: dict[str, Any] = {
     "wheel_needs_focus": True,
     "log_level": "INFO",
     "log_dir": "",  # empty: the default folder
+    "backup_every": 10,  # edits between scene backups; 0: off
 }
 
 
@@ -50,6 +52,8 @@ class Prefs:
                 return raw if isinstance(raw, bool) else str(raw).lower() in ("true", "1")
             if isinstance(default, float):
                 return float(str(raw))
+            if isinstance(default, int):
+                return int(float(str(raw)))
             value = str(raw)
         except (TypeError, ValueError):
             return default
@@ -83,6 +87,10 @@ class Prefs:
         return str(self.get("log_level"))
 
     @property
+    def backup_every(self) -> int:
+        return min(max(int(self.get("backup_every")), 0), 1000)
+
+    @property
     def log_dir(self) -> str:
         return str(self.get("log_dir") or "")
 
@@ -111,6 +119,16 @@ class PreferencesDialog(QDialog):
         self.wheel = QCheckBox("the mouse wheel changes a field only when it has focus")
         self.wheel.setChecked(prefs.wheel_needs_focus)
         form.addRow("Fields", self.wheel)
+        self.backup_every = QSpinBox()
+        self.backup_every.setRange(0, 1000)
+        self.backup_every.setSuffix(" edits")
+        self.backup_every.setSpecialValueText("off")
+        self.backup_every.setValue(prefs.backup_every)
+        self.backup_every.setToolTip(
+            "Every change is saved at once; a backup of the scene is also kept before the "
+            "first edit and every N edits (File → Restore backup…)"
+        )
+        form.addRow("Scene backup every", self.backup_every)
         self.level = QComboBox()
         self.level.addItems(LOG_LEVELS)
         self.level.setCurrentText(prefs.log_level)
@@ -153,4 +171,5 @@ class PreferencesDialog(QDialog):
         p.set("wheel_needs_focus", self.wheel.isChecked())
         p.set("log_level", self.level.currentText())
         p.set("log_dir", self.log_dir.text().strip())
+        p.set("backup_every", self.backup_every.value())
         super().accept()

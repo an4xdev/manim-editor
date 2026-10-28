@@ -45,3 +45,12 @@ def test_log_dir_round_trip_and_default(tmp_path):
     assert p.log_dir == ""
     p.set("log_dir", str(tmp_path / "logs"))
     assert p.log_dir == str(tmp_path / "logs")
+
+
+def test_backup_every_is_an_int_and_clamped(tmp_path):
+    p = prefs(tmp_path)
+    assert p.backup_every == 10
+    p.set("backup_every", "25")
+    assert p.backup_every == 25
+    p.set("backup_every", -3)
+    assert p.backup_every == 0

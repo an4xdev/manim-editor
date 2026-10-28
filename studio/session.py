@@ -101,6 +101,8 @@ class Session(QObject):
         self.words_data: dict = {"text": "", "duration": 0.0, "words": []}
         self.selection = Selection()
         self.dirty = False  # an edit in progress (a drag) not yet written
+        self.backup_every = 10  # edits between backups (0: no backups); set from Preferences
+        self._edits = 0  # edits committed since the scene was opened
         self._written: dict[str, str] = {}
         self._beats_version = ""
         self._ev: Evaluator | None = None
@@ -230,6 +232,7 @@ class Session(QObject):
         self.style = ep.style()
         self._ev = None
         self.dirty = False
+        self._edits = 0
         if not keep_selection:
             self.selection = Selection()
             self.undo.clear()
@@ -293,10 +296,42 @@ class Session(QObject):
         if (after.doc, after.beats, after.timing) == (before.doc, before.beats, before.timing):
             return
         log.info(f"edit {self.scene}: {text}")
+        self._backup(before, after)
         self._save()
         self.undo.push(SnapshotCommand(self, self.scene or "", before, after, text))
         self._ev = None
         self.changed.emit("scene")
+
+    def _backup(self, before: Snapshot, after: Snapshot) -> None:
+        """A backup of the state before the first edit, then one every backup_every edits."""
+        if not self.backup_every or self.scene is None:
+            return
+        from studio.backups import write_backup
+
+        try:
+            if self._edits == 0:
+                write_backup(self.episode, self.scene, before.doc, before.beats, before.timing, 0)
+            self._edits += 1
+            if self._edits % self.backup_every == 0:
+                write_backup(
+                    self.episode, self.scene, after.doc, after.beats, after.timing, self._edits
+                )
+        except OSError as e:
+            log.warning(f"backup of {self.scene} failed: {e}")
+
+    def restore_backup(self, path: Path) -> None:
+        """Put a backup's document, beats and pins back, as one undoable edit."""
+        from studio.backups import load_backup
+
+        b = load_backup(path)
+
+        def fn() -> None:
+            self.doc, self.beats = b.doc, list(b.beats)
+            self.timing_data = b.timing
+
+        self.edit(f"Restore backup {b.when:%H:%M:%S}", fn)
+        self.changed.emit("beats")
+        self.selection_changed.emit()
 
     def edit(self, text: str, fn: Any) -> Any:
         """Apply fn() to the in-memory state as one undoable, autosaved edit."""

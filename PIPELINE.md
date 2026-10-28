@@ -52,7 +52,7 @@ voice waveform) with the beat panel beside it.
 - Properties: the wheel changes a field only when it has focus; the padlock makes the panel
   read-only; ↶ next to a field you changed puts its previous value back.
 - **Edit → Preferences…** (Ctrl+,): auto preview and its delay, export quality, wheel needs
-  focus, log level.
+  focus, scene backup interval, log level, log folder.
 - **Element** opens the element editor; shift-click several elements and use the group
   button to make an element from the selection.
 - **Ask Claude** copies a ready prompt (draft from beats / apply the notes / review).
@@ -62,7 +62,9 @@ voice waveform) with the beat panel beside it.
   `lector.md` (studio-tts prints the same warning).
 - Problems: **Help → Open log folder** has `studio.log` (actions, renders, errors, Qt
   warnings) and `crash.log` (hard crashes).
-- Every change is saved at once; Ctrl+Z undoes. When Claude changes a file the app reloads
+- Every change is saved at once (no Save, no prompt; the status bar shows "Saved hh:mm:ss");
+  Ctrl+Z undoes. A backup of the scene is kept before the first edit and every 10 edits
+  (Preferences): **File → Restore backup…** puts one back (Ctrl+Z undoes the restore). When Claude changes a file the app reloads
   it; if you were in the middle of an edit, a red banner asks: keep mine / take disk.
 
 ## Claude

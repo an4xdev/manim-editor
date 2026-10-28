@@ -379,11 +379,14 @@ its animations and the timing are unchanged.
 - **Properties safety**: the wheel edits a field only when it has focus, a padlock makes the
   panel read-only, a changed field offers ↶ to put back its previous value (an undoable edit).
 - **Preferences** (Edit → Preferences…, `QSettings`): auto preview, preview delay, export
-  quality, wheel needs focus, log level.
+  quality, wheel needs focus, scene backup interval, log level, log folder.
 - **Logs**: `studio.log` (rotating) and `crash.log` (faulthandler) in the app data folder
-  (`STUDIO_LOG_DIR` overrides); uncaught exceptions and Qt warnings go there, warnings also
+  or the folder chosen in Preferences (applied at once; `STUDIO_LOG_DIR` overrides both); uncaught exceptions and Qt warnings go there, warnings also
   to the Log panel; Help → Open log folder.
-- **Files are the state**: autosave each change (atomic write), `QUndoStack` for undo,
+- **Files are the state**: autosave each change (atomic write; no save command, no save
+  prompt; the status bar shows when it was last written), `QUndoStack` for undo; a backup of
+  the scene (document, beats, pins) before the first edit and every N edits (Preferences,
+  default 10) in `media/studio/backups/<scene>/`, last 20 kept, File → Restore backup…,
   `QFileSystemWatcher` reloads a file Claude changed. If the author has unsaved edits to
   that scene, show a red banner: keep mine / take disk. Never merge silently.
 - **"Ask Claude"** button: copies a ready prompt to the clipboard (episode, scene ID,

@@ -375,6 +375,7 @@ class MainWindow(QMainWindow):
     def _menus(self) -> None:
         m = self.menuBar().addMenu("&File")
         m.addAction("Open episode…", self.open_episode, QKeySequence.StandardKey.Open)
+        m.addAction("Restore backup…", self.restore_backup)
         m.addAction("Quit", self.close, QKeySequence.StandardKey.Quit)
         e = self.menuBar().addMenu("&Edit")
         e.addAction(self.act_undo)
@@ -725,6 +726,32 @@ class MainWindow(QMainWindow):
         self.s.episode.media.mkdir(exist_ok=True)
         open_folder(self.s.episode.media)
 
+    def restore_backup(self) -> None:
+        from studio.backups import list_backups
+
+        if self.s.scene is None:
+            return
+        items = list_backups(self.s.episode, self.s.scene)
+        if not items:
+            QMessageBox.information(
+                self,
+                "Restore backup",
+                f"No backups of {self.s.scene} yet. One is kept before the first edit and "
+                "every N edits (Preferences).",
+            )
+            return
+        choice, ok = QInputDialog.getItem(
+            self,
+            "Restore backup",
+            f"Put {self.s.scene} back as it was (Ctrl+Z undoes the restore):",
+            [b.summary() for b in items],
+            0,
+            False,
+        )
+        if ok:
+            b = items[[x.summary() for x in items].index(choice)]
+            self.s.restore_backup(b.path)
+
     def show_controls(self) -> None:
         from studio.help import ControlsDialog
 
@@ -739,6 +766,7 @@ class MainWindow(QMainWindow):
         p = self.prefs
         self.renderer.timer.setInterval(int(p.preview_delay_s * 1000))
         self.props.wheel_needs_focus = p.wheel_needs_focus
+        self.s.backup_every = p.backup_every
         logs.set_level(p.log_level)
         folder = logs.log_dir(p.log_dir)
         if logs.current_dir() is not None and folder != logs.current_dir():
