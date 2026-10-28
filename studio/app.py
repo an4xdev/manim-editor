@@ -288,6 +288,7 @@ class MainWindow(QMainWindow):
         menu.addAction(
             "Build everything", lambda: self.run_tool("studio.build", "-q", self.quality)
         )
+        menu.addAction("Render thumbnails", lambda: self.run_tool("studio.thumbnails"))
         menu.addSeparator()
         menu.addAction("Check episode", lambda: self.run_tool("studio.check"))
         menu.addAction("Open media folder", self.open_media)
@@ -322,6 +323,27 @@ class MainWindow(QMainWindow):
             )
         )
         ll.addWidget(self.scene_list, 3)
+        row = QHBoxLayout()
+        h = QLabel("Thumbnails")
+        h.setObjectName("heading")
+        row.addWidget(h, 1)
+        new_thumb = self._tool("plus", "New thumbnail (a blank frame in the episode's style)", None)
+        new_thumb.clicked.connect(self.new_thumbnail)
+        row.addWidget(new_thumb)
+        ll.addLayout(row)
+        self.thumb_list = QListWidget()
+        self.thumb_list.setToolTip(
+            "Thumbnails: one frame from the episode's elements and style; "
+            "render 1280x720 (and 1080x1920 for 9:16) with the camera button"
+        )
+        self.thumb_list.currentItemChanged.connect(
+            lambda cur, _prev: (
+                cur is not None
+                and cur.data(Qt.ItemDataRole.UserRole) != self.s.scene
+                and self.open_scene(cur.data(Qt.ItemDataRole.UserRole))
+            )
+        )
+        ll.addWidget(self.thumb_list, 1)
         h = QLabel("Elements")
         h.setObjectName("heading")
         ll.addWidget(h)
@@ -464,6 +486,21 @@ class MainWindow(QMainWindow):
             if scene == self.s.scene:
                 self.scene_list.setCurrentItem(item)
         self.scene_list.blockSignals(False)
+        self.thumb_list.blockSignals(True)
+        self.thumb_list.clear()
+        for thumb in ep.thumbnails():
+            item = QListWidgetItem(theme.icon("image-outline"), thumb)
+            item.setData(Qt.ItemDataRole.UserRole, thumb)
+            self.thumb_list.addItem(item)
+            if thumb == self.s.scene:
+                self.thumb_list.setCurrentItem(item)
+        if not self.s.is_thumbnail:
+            self.thumb_list.setCurrentRow(-1)
+        else:
+            self.scene_list.blockSignals(True)
+            self.scene_list.setCurrentRow(-1)
+            self.scene_list.blockSignals(False)
+        self.thumb_list.blockSignals(False)
 
     def refresh_elements(self) -> None:
         self.element_list.clear()
@@ -488,11 +525,32 @@ class MainWindow(QMainWindow):
         log.info(f"open scene {scene}")
         self.player.stop()
         self.s.open_scene(scene)
+        thumb = self.s.is_thumbnail
+        self.dock_timeline.widget().setEnabled(not thumb)
+        self.btn_play.setEnabled(not thumb)
+        self.dock_timeline.setWindowTitle(
+            "Timeline (a thumbnail is one frame)" if thumb else "Timeline"
+        )
         self.refresh_scenes()
         self.refresh_elements()
         self.set_time(0.0)
         self.timeline.fit()
         self.request_preview(True)
+
+    def new_thumbnail(self) -> None:
+        name, ok = QInputDialog.getText(
+            self,
+            "New thumbnail",
+            "Name (lowercase letters, digits, - and _), e.g. main or variant-b:",
+        )
+        if not ok or not name.strip():
+            return
+        try:
+            self.s.new_thumbnail(name.strip())
+        except ValueError as e:
+            QMessageBox.warning(self, "New thumbnail", str(e))
+            return
+        self.open_scene(name.strip())
 
     def open_episode(self) -> None:
         path = QFileDialog.getExistingDirectory(
@@ -516,6 +574,8 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ time and playback
 
     def set_time(self, t: float, follow: bool = False) -> None:
+        if self.s.is_thumbnail:
+            t = 0.0  # a thumbnail is frame 0
         self.timeline.set_playhead(t, follow)
         t = self.timeline.t
         self.canvas.set_time(t)
@@ -534,6 +594,8 @@ class MainWindow(QMainWindow):
         self.set_time(t)
 
     def toggle_play(self) -> None:
+        if self.s.is_thumbnail:
+            return
         if self.player.playing:
             self.player.toggle(self.timeline.t)
             self.preview.pause()
@@ -639,6 +701,9 @@ class MainWindow(QMainWindow):
         """debounce=True is an automatic request (after a change); False is the button."""
         if self.s.scene is None or not self.s.episode.scene_path(self.s.scene).exists():
             return
+        if self.s.is_thumbnail:
+            self.thumbnail_preview(render=not debounce)
+            return
         if debounce and (self.view_split.sizes()[1] == 0 or not self.prefs.auto_preview):
             # preview hidden or auto preview off: show a matching render, never start one
             cached = self.renderer.cached(
@@ -665,7 +730,31 @@ class MainWindow(QMainWindow):
             self.set_view_mode(1)
             self.view_group.button(1).setChecked(True)
 
+    def thumbnail_preview(self, render: bool = False) -> None:
+        """Show the thumbnail's PNG for the current format; render it first when asked."""
+        ep, thumb = self.s.episode, self.s.scene or ""
+        png = ep.thumbnail_png(thumb, self.fmt)
+        doc = ep.scene_path(thumb)
+        if render:
+            proc = self.run_tool("studio.thumbnails", thumb)
+            proc.finished.connect(lambda code, _s: code == 0 and self.thumbnail_preview())
+            self.preview.message(f"Rendering thumbnail {thumb}…")
+            return
+        if png.exists():
+            self.preview.show_still(str(png))
+            stale = doc.exists() and doc.stat().st_mtime > png.stat().st_mtime
+            self.preview.set_stale(stale)
+        else:
+            self.preview.show_message("No render yet — press Render preview")
+            self.preview.set_stale(True)
+
     def still(self) -> None:
+        if self.s.is_thumbnail:
+            self.thumbnail_preview(render=True)
+            if self.view_split.sizes()[1] == 0:
+                self.set_view_mode(1)
+                self.view_group.button(1).setChecked(True)
+            return
         if self.s.scene:
             self.renderer.still(self.s.episode, self.s.scene, self.fmt, self.timeline.t)
 

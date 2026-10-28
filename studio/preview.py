@@ -313,6 +313,14 @@ class PreviewPanel(QWidget):
         if self.player is not None:
             self.player.pause()
 
+    def show_message(self, text: str) -> None:
+        """Clear the picture and show a message instead."""
+        self._showing_video = False
+        if self.player is not None:
+            self.player.pause()
+        self.label.setText(text)
+        self.stack.setCurrentWidget(self.label)
+
     def message(self, text: str) -> None:
         self.status.setText(text)
         if self.stack.currentWidget() is self.label:

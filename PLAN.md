@@ -102,6 +102,7 @@ its first argument.
 ├── timing.json      which words each beat is pinned to, plus notes
 ├── audio/           <scene>.wav + <scene>.json (word times), generated
 ├── scenes/SNN.json  the scene documents
+├── thumbnails/*.json  thumbnail documents (one frame, same format, lowercase names)
 ├── elements/*.json  the episode's own elements; override library/ by id
 ├── style.json       palette, fonts, sizes, standard durations, music bed
 ├── sounds/          sound effects and music; source and licence noted in animations.md
@@ -487,6 +488,21 @@ least 25 characters long. A cue runs from its first word's `start` to its last w
 - `build.py`: runs `tts.py` for scenes without a wav, then `render.py`, the renders the
   vertical clips need (vertical or no-captions per scene), and `shorts.py`; stops at the
   first failure.
+
+## Thumbnails
+
+A thumbnail is a one-frame document in `thumbnails/<name>.json` (name: lowercase letters,
+digits, `-`, `_`; several variants allowed), in the scene format and with the episode's
+elements, text, arrows and `style.json`, so it shares the film's look. It has no beats, pins,
+voice, actions or sounds; 9:16 placement goes into a key at `{"seconds": 0}` with a
+`vertical` override, as in scenes. In the app it opens from the Thumbnails list (New… starts
+a blank frame) on the same canvas, with the timeline disabled. `studio-thumbnail <episode>
+[name ...]` (`thumbnails.py`) renders exact Manim stills of frame 0 (`PIXELS=WxH`):
+`media/thumbnails/<name>.png` at 1280×720 and, when `"vertical"` is in `formats`,
+`<name>_vertical.png` at 1080×1920; it warns over 2 MB. `studio-check` checks thumbnails
+(schema, elements, inside the frame in each format; no caption zones) and `--stills`
+renders them; the MCP server has `list_thumbnails` and `render_thumbnail`, and `get_scene`,
+`write_scene`, `set_note` and `check` take thumbnail names.
 
 ## Claude's side
 

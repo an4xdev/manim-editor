@@ -6,7 +6,7 @@
  "required": ["id", "elements"],
  "additionalProperties": false,
  "properties": {
-  "id": {"type": "string", "pattern": "^S\\d\\d$"},
+  "id": {"type": "string", "pattern": "^(S\\d\\d|[a-z][a-z0-9_-]{0,39})$"},
   "formats": {"type": "array", "items": {"enum": ["horizontal", "vertical"]}, "uniqueItems": true},
   "duration": {"type": ["number", "null"], "minimum": 0},
   "elements": {"type": "array", "items": {"$ref": "#/$defs/instance"}},

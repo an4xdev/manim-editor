@@ -1,7 +1,9 @@
-"""`studio-check <episode> [S01 ...] [--stills]`: validation for Claude and the author.
+"""`studio-check <episode> [S01 | thumbnail ...] [--stills]`: validation for Claude and the
+author.
 
 Prints one line per problem and exits 1 on any. With --stills it also renders one -ql still
-per beat per format into media/studio/stills/ and prints their paths.
+per beat per format into media/studio/stills/ (for a thumbnail: its PNGs into
+media/thumbnails/) and prints their paths.
 """
 
 from __future__ import annotations
@@ -13,7 +15,7 @@ import sys
 from pathlib import Path
 
 from studio.anchors import Timing
-from studio.episode import Episode, StalePinError
+from studio.episode import Episode, StalePinError, is_thumbnail
 from studio.evaluate import Evaluator
 from studio.geometry import inside, local_box, overlaps, text_em, transform_box, union
 from studio.model import (
@@ -81,8 +83,9 @@ def zones(fmt: str, doc: dict, style: dict) -> list[tuple[str, tuple]]:
 def check_scene(ep: Episode, scene: str, lib: Library) -> list[str]:
     problems: list[str] = []
     path = ep.scene_path(scene)
+    thumb = is_thumbnail(scene)
     if not path.exists():
-        return [f"{scene}: no scenes/{scene}.json"]
+        return [f"{scene}: no {path.parent.name}/{scene}.json"]
     try:
         doc = load_scene(path)
     except ValueError as e:
@@ -92,10 +95,15 @@ def check_scene(ep: Episode, scene: str, lib: Library) -> list[str]:
         return problems
     if doc["id"] != scene:
         problems.append(f"{scene}: id is {doc['id']!r}")
-    if ep.audio_stale(scene) and not doc.get("duration"):
-        problems.append(f"{scene}: audio is missing or stale (run studio-tts)")
-    for n in ep.stale_pins(scene):
-        problems.append(f"{scene} beat {n}: stale pin, re-pin it")
+    if thumb:
+        for field in ("actions", "audio"):
+            if doc.get(field):
+                problems.append(f"{scene}: a thumbnail is one frame: remove its {field}")
+    else:
+        if ep.audio_stale(scene) and not doc.get("duration"):
+            problems.append(f"{scene}: audio is missing or stale (run studio-tts)")
+        for n in ep.stale_pins(scene):
+            problems.append(f"{scene} beat {n}: stale pin, re-pin it")
     try:
         timing = Timing.load(ep, scene, doc)
         ev = Evaluator(doc, timing, lib, ep.style())
@@ -146,18 +154,22 @@ def check_scene(ep: Episode, scene: str, lib: Library) -> list[str]:
             and not (ep.root / f).exists()
         ):
             problems.append(f"{scene}: {node.path}: file {f} not found")
-    problems += check_layout(scene, doc, ev, ep.style())
+    problems += check_layout(scene, doc, ev, ep.style(), thumb)
     return problems
 
 
-def check_layout(scene: str, doc: dict, ev: Evaluator, style: dict) -> list[str]:
+def check_layout(
+    scene: str, doc: dict, ev: Evaluator, style: dict, thumbnail: bool = False
+) -> list[str]:
+    """Elements inside the frame and off the caption / title zones (a thumbnail: frame 0,
+    frame only)."""
     problems = []
     seen: set[tuple] = set()
-    steps = max(1, math.ceil((ev.duration or 1.0) / SAMPLE_STEP))
+    steps = 0 if thumbnail else max(1, math.ceil((ev.duration or 1.0) / SAMPLE_STEP))
     for fmt in FORMATS:
         if fmt == "vertical" and "vertical" not in doc.get("formats", ["horizontal"]):
             continue
-        fmt_zones = zones(fmt, doc, style)
+        fmt_zones = [] if thumbnail else zones(fmt, doc, style)
         for i in range(steps + 1):
             t = min(i * SAMPLE_STEP, max(ev.duration - 1e-3, 0))
             state = ev.state_at(t, fmt)
@@ -196,9 +208,12 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     ep = Episode(args.episode)
     lib = Library.load(ep.root)
-    scenes = args.scenes or ep.scenes()
+    scenes = args.scenes or ep.scenes() + ep.thumbnails()
     problems: list[str] = []
     for scene in scenes:
+        if is_thumbnail(scene):
+            problems += check_scene(ep, scene, lib)
+            continue
         if scene not in ep.scenes():
             problems.append(f"{scene}: needs a section in both lector.md and animations.md")
             continue
@@ -206,8 +221,10 @@ def main(argv: list[str] | None = None) -> int:
     for p in problems:
         print(p)
     if args.stills and not problems:
+        from studio.thumbnails import render_all
+
         for scene in scenes:
-            for path in stills(ep, scene):
+            for path in render_all(ep, scene) if is_thumbnail(scene) else stills(ep, scene):
                 print(path)
     return 1 if problems else 0
 

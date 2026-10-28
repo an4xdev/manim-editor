@@ -136,3 +136,19 @@ def test_episode_length_warning(demo):
     data["duration"] = 10.45
     ep.audio_json("S02").write_text(json.dumps(data))
     assert ep.length_warning("S02") == "25% short of the 14 s target"
+
+
+def test_thumbnail_ids_and_paths(demo):
+    from studio.episode import is_thumbnail
+
+    ep = Episode(demo)
+    assert is_thumbnail("main") and is_thumbnail("ab-test_2")
+    assert not is_thumbnail("S01") and not is_thumbnail("Main") and not is_thumbnail("1x")
+    assert ep.scene_path("S01") == demo / "scenes" / "S01.json"
+    assert ep.scene_path("main") == demo / "thumbnails" / "main.json"
+    assert ep.thumbnail_png("main") == demo / "media" / "thumbnails" / "main.png"
+    assert ep.thumbnail_png("main", "vertical").name == "main_vertical.png"
+    (demo / "thumbnails").mkdir(exist_ok=True)
+    (demo / "thumbnails" / "zeta.json").write_text("{}")
+    (demo / "thumbnails" / "alpha.json").write_text("{}")
+    assert ep.thumbnails()[:1] == ["alpha"] and "zeta" in ep.thumbnails()

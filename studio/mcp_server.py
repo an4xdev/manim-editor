@@ -1,5 +1,5 @@
 """`studio-mcp`: an MCP server (stdio) with typed tools for Claude to read and write an
-episode's scenes, beats, pins and elements, check them, and look at renders.
+episode's scenes, thumbnails, beats, pins and elements, check them, and look at renders.
 
 Claude still edits the episode's files (through these tools); the app watches them and
 reloads. Nothing here calls an AI. Every tool takes the episode folder as its first argument.
@@ -19,6 +19,7 @@ from studio.episode import (
     atomic_write,
     beats_version,
     dump_json,
+    is_thumbnail,
     pin_is_stale,
     pin_text,
     renumber_pins,
@@ -39,7 +40,9 @@ mcp = FastMCP(
         "Tools for Studio episodes (scene documents rendered by Manim). Read a scene with "
         "get_scene, write it with write_scene (validated and formatted; returns the check "
         "problems), then look at render_still for each beat. Beats live in animations.md and "
-        "pins in timing.json: change them with set_beats and pin_beat. Follow the studio-scene skill."
+        "pins in timing.json: change them with set_beats and pin_beat. Thumbnails "
+        "(list_thumbnails) are one-frame documents in thumbnails/<name>.json, written with "
+        "write_scene and looked at with render_thumbnail. Follow the studio-scene skill."
     ),
 )
 
@@ -51,9 +54,31 @@ def _episode(episode: str) -> Episode:
     return ep
 
 
-def _known(ep: Episode, scene: str) -> None:
+def _known(ep: Episode, scene: str, create: bool = False) -> None:
+    """A scene of the episode, or an existing thumbnail (a new one when create)."""
+    if is_thumbnail(scene):
+        if not create and not ep.scene_path(scene).exists():
+            raise ValueError(f"no thumbnail {scene!r} (write_scene creates one)")
+        return
     if scene not in ep.scenes():
         raise ValueError(f"{scene}: needs a section in both lector.md and animations.md")
+
+
+def _thumbnail_only(scene: str, what: str) -> None:
+    if is_thumbnail(scene):
+        raise ValueError(f"{scene} is a thumbnail: it has no {what}")
+
+
+def _elements(ep: Episode) -> dict[str, Any]:
+    lib = Library.load(ep.root)
+    return {
+        name: {
+            "origin": lib.origin[name],
+            "params": el.get("params", {}),
+            "description": el.get("description", ""),
+        }
+        for name, el in sorted(lib.elements.items())
+    }
 
 
 # ---------------------------------------------------------------- reading
@@ -83,13 +108,41 @@ def list_scenes(episode: str) -> list[dict[str, Any]]:
 
 
 @mcp.tool()
+def list_thumbnails(episode: str) -> list[dict[str, Any]]:
+    """The episode's thumbnails (thumbnails/<name>.json): name, formats, and the rendered
+    PNGs if any (media/thumbnails/)."""
+    ep = _episode(episode)
+    out = []
+    for thumb in ep.thumbnails():
+        doc = json.loads(ep.scene_path(thumb).read_text(encoding="utf-8"))
+        fmts = doc.get("formats", ["horizontal"])
+        out.append(
+            {
+                "id": thumb,
+                "formats": fmts,
+                "pngs": [str(p) for f in fmts if (p := ep.thumbnail_png(thumb, f)).exists()],
+            }
+        )
+    return out
+
+
+@mcp.tool()
 def get_scene(episode: str, scene: str) -> dict[str, Any]:
     """Everything needed to write a scene: the document (or null), its beats, pins (with
     their resolved seconds), the words with times, the voice-over text, style.json and the
-    elements available (library and episode)."""
+    elements available (library and episode). For a thumbnail id: the document, style.json
+    and the elements (a thumbnail has no beats, pins or voice)."""
     ep = _episode(episode)
-    _known(ep, scene)
+    _known(ep, scene, create=True)
     path = ep.scene_path(scene)
+    if is_thumbnail(scene):
+        return {
+            "scene": json.loads(path.read_text(encoding="utf-8")) if path.exists() else None,
+            "thumbnail": True,
+            "sizes": {"horizontal": [1280, 720], "vertical": [1080, 1920]},
+            "style": ep.style(),
+            "elements": _elements(ep),
+        }
     words = (ep.words(scene) or {}).get("words", [])
     timing = ep.scene_timing(scene)
     t = Timing(scene, words, timing["beats"], (ep.words(scene) or {}).get("duration", 0.0))
@@ -102,7 +155,6 @@ def get_scene(episode: str, scene: str) -> dict[str, Any]:
         except ValueError:
             info["seconds"] = None
         pins[n] = info
-    lib = Library.load(ep.root)
     return {
         "scene": json.loads(path.read_text(encoding="utf-8")) if path.exists() else None,
         "title": ep.titles().get(scene, ""),
@@ -113,14 +165,7 @@ def get_scene(episode: str, scene: str) -> dict[str, Any]:
         "words": [[i, w["word"], w["start"], w["end"]] for i, w in enumerate(words)],
         "duration": t.duration,
         "style": ep.style(),
-        "elements": {
-            name: {
-                "origin": lib.origin[name],
-                "params": el.get("params", {}),
-                "description": el.get("description", ""),
-            }
-            for name, el in sorted(lib.elements.items())
-        },
+        "elements": _elements(ep),
     }
 
 
@@ -138,11 +183,12 @@ def get_element(episode: str, element: str) -> dict[str, Any]:
 
 @mcp.tool()
 def write_scene(episode: str, scene: str, doc: dict[str, Any]) -> dict[str, Any]:
-    """Validate and write scenes/SNN.json (stable formatting: indent 1, keys in schema order).
-    Refused on schema errors. Returns the studio-check problems of the written scene; an empty
+    """Validate and write scenes/SNN.json, or thumbnails/<name>.json for a thumbnail id
+    (lowercase; creates it), with stable formatting: indent 1, keys in schema order. Refused
+    on schema errors. Returns the studio-check problems of the written document; an empty
     list means clean."""
     ep = _episode(episode)
-    _known(ep, scene)
+    _known(ep, scene, create=True)
     if doc.get("id") != scene:
         raise ValueError(f"doc id is {doc.get('id')!r}, expected {scene!r}")
     errors = schema_errors(doc)
@@ -163,6 +209,7 @@ def set_beats(
     renumber its pins in timing.json. `order[i]` is the old number of new beat i+1, or null for
     an added beat; omitted, beats keep their numbers (new ones at the end are unpinned)."""
     ep = _episode(episode)
+    _thumbnail_only(scene, "beats")
     _known(ep, scene)
     current = ep.beats(scene)
     if order is None:
@@ -185,6 +232,7 @@ def pin_beat(
 ) -> dict[str, Any]:
     """Pin a beat to words from_word..to_word (inclusive indexes into the scene's words)."""
     ep = _episode(episode)
+    _thumbnail_only(scene, "beats")
     _known(ep, scene)
     words = (ep.words(scene) or {}).get("words", [])
     if not 0 <= from_word <= to_word < len(words):
@@ -204,9 +252,18 @@ def pin_beat(
 @mcp.tool()
 def set_note(episode: str, scene: str, note: str, beat: int | None = None) -> str:
     """Set (or clear, with "") the note on a beat or, without `beat`, on the scene in
-    timing.json. Notes are the author's requests; clear them once applied."""
+    timing.json (on a thumbnail: its document's note). Notes are the author's requests; clear
+    them once applied."""
     ep = _episode(episode)
     _known(ep, scene)
+    if is_thumbnail(scene):
+        if beat is not None:
+            raise ValueError(f"{scene} is a thumbnail: it has no beats")
+        path = ep.scene_path(scene)
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        doc["note"] = note
+        save_scene(path, doc)
+        return "ok"
     timing = ep.timing()
     st = timing.setdefault(scene, {"beats": {}, "note": ""})
     if beat is None:
@@ -249,8 +306,14 @@ def check(episode: str, scenes: list[str] | None = None) -> list[str]:
     ep = _episode(episode)
     lib = Library.load(ep.root)
     problems: list[str] = []
-    for scene in scenes or ep.scenes():
-        if scene not in ep.scenes():
+    for scene in scenes or ep.scenes() + ep.thumbnails():
+        if is_thumbnail(scene):
+            problems += (
+                check_scene(ep, scene, lib)
+                if ep.scene_path(scene).exists()
+                else [f"no thumbnail {scene!r}"]
+            )
+        elif scene not in ep.scenes():
             problems.append(f"{scene}: needs a section in both lector.md and animations.md")
         else:
             problems += check_scene(ep, scene, lib)
@@ -273,6 +336,8 @@ def render_still(
     _known(ep, scene)
     if format not in ("horizontal", "vertical"):
         raise ValueError("format is horizontal or vertical")
+    if is_thumbnail(scene):
+        return render_thumbnail(episode, scene, format)
     if beat is not None:
         timing = ep.scene_timing(scene)
         words = (ep.words(scene) or {}).get("words", [])
@@ -283,6 +348,25 @@ def render_still(
     dest = ep.media / "studio" / "stills" / f"{scene}_{seconds:.2f}_{format}.png"
     try:
         path = still(ep, scene, float(seconds), format, dest)
+    except RuntimeError as e:
+        raise ValueError(str(e)) from e
+    return Image(path=str(path))
+
+
+@mcp.tool()
+def render_thumbnail(episode: str, thumbnail: str, format: str = "horizontal") -> Image:
+    """Render a thumbnail exactly with Manim (1280x720, or 1080x1920 for `vertical`) into
+    media/thumbnails/ and return it as an image."""
+    from studio.thumbnails import render_thumbnail as render_png
+
+    ep = _episode(episode)
+    if not is_thumbnail(thumbnail):
+        raise ValueError(f"{thumbnail!r} is not a thumbnail id")
+    _known(ep, thumbnail)
+    if format not in ("horizontal", "vertical"):
+        raise ValueError("format is horizontal or vertical")
+    try:
+        path = render_png(ep, thumbnail, format)
     except RuntimeError as e:
         raise ValueError(str(e)) from e
     return Image(path=str(path))

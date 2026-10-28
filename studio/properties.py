@@ -523,7 +523,8 @@ class PropertiesPanel(QScrollArea):
 
     def _scene(self, lay: QVBoxLayout) -> None:
         doc = self.s.doc
-        self._heading(lay, f"Scene {self.s.scene}")
+        thumb = self.s.is_thumbnail
+        self._heading(lay, f"{'Thumbnail' if thumb else 'Scene'} {self.s.scene}")
         form = QFormLayout()
         vert = QCheckBox("laid out for 9:16 too")
         vert.setChecked("vertical" in doc.get("formats", ["horizontal"]))
@@ -538,7 +539,9 @@ class PropertiesPanel(QScrollArea):
 
         vert.toggled.connect(set_formats)
         form.addRow("formats", vert)
-        for fmt, options in (("horizontal", ["line", "none"]), ("vertical", ["karaoke", "none"])):
+        for fmt, options in (
+            [] if thumb else (("horizontal", ["line", "none"]), ("vertical", ["karaoke", "none"]))
+        ):
             box = QComboBox()
             box.addItems(options)
             box.setCurrentText(doc.get("captions", {}).get(fmt, options[0]))
@@ -560,10 +563,13 @@ class PropertiesPanel(QScrollArea):
                 "Duration", lambda: doc.__setitem__("duration", round(dur.value(), 2) or None)
             )
         )
-        form.addRow("duration", dur)
+        if not thumb:
+            form.addRow("duration", dur)
         lay.addLayout(form)
         note = QLineEdit(doc.get("note", ""))
-        note.setPlaceholderText("Note on the scene document, for Claude")
+        note.setPlaceholderText(
+            f"Note on the {'thumbnail' if thumb else 'scene document'}, for Claude"
+        )
         note.editingFinished.connect(
             lambda: (
                 note.text() != doc.get("note", "")
@@ -574,8 +580,14 @@ class PropertiesPanel(QScrollArea):
         add_sound = QPushButton("Add sound at playhead…")
         add_sound.setIcon(theme.icon("music-note-plus"))
         add_sound.clicked.connect(self._add_sound)
-        lay.addWidget(add_sound)
-        hint = QLabel("Select an element on the canvas or a key on the timeline.")
+        if not thumb:
+            lay.addWidget(add_sound)
+        hint = QLabel(
+            "Add elements with Add or from the Elements list; the camera button renders the "
+            "PNGs (1280x720, and 1080x1920 when laid out for 9:16 too)."
+            if thumb
+            else "Select an element on the canvas or a key on the timeline."
+        )
         hint.setObjectName("muted")
         hint.setWordWrap(True)
         lay.addWidget(hint)

@@ -21,6 +21,8 @@ def test_tools_are_registered():
         "check",
         "render_still",
         "render",
+        "list_thumbnails",
+        "render_thumbnail",
     } <= names
 
 
@@ -78,3 +80,33 @@ def test_elements_and_check(demo):
 def test_render_still_returns_image(demo):
     img = m.render_still(str(demo), "S01", beat=2)
     assert img.path is not None and img.path.exists() and img.path.suffix == ".png"
+
+
+def test_thumbnails_through_mcp(demo):
+    from studio.model import new_thumbnail
+
+    assert [t["id"] for t in m.list_thumbnails(str(demo))] == ["main"]
+    got = m.get_scene(str(demo), "main")
+    assert got["thumbnail"] and got["scene"]["id"] == "main" and "browser" in got["elements"]
+    with pytest.raises(ValueError, match="no thumbnail"):
+        m.set_note(str(demo), "nope", "x")
+    doc = new_thumbnail("cover")
+    doc["elements"] = [{"id": "title", "use": "text", "props": {"text": "Hi", "size": 64}}]
+    out = m.write_scene(str(demo), "cover", doc)
+    assert out["problems"] == [] and (demo / "thumbnails" / "cover.json").exists()
+    doc["actions"] = [{"do": "fade_in", "target": "title", "at": {"seconds": 0}}]
+    doc["elements"][0]["props"]["x"] = 9.0
+    problems = m.write_scene(str(demo), "cover", doc)["problems"]
+    assert any("remove its actions" in p for p in problems)
+    assert any("outside the horizontal frame" in p for p in problems)
+    assert m.set_note(str(demo), "cover", "bigger title") == "ok"
+    assert json.loads((demo / "thumbnails" / "cover.json").read_text())["note"] == "bigger title"
+    with pytest.raises(ValueError, match="no beats"):
+        m.set_beats(str(demo), "cover", ["x"])
+    assert any(p.startswith("cover:") for p in m.check(str(demo)))
+
+
+@pytest.mark.render
+def test_render_thumbnail_returns_image(demo):
+    img = m.render_thumbnail(str(demo), "main", "vertical")
+    assert img.path is not None and img.path.name == "main_vertical.png"
