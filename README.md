@@ -40,7 +40,7 @@ subtitles and chapters, and a vertical clip per scene.
 ## Quick start
 
 ```bash
-uv sync                      # add --extra tts for Kokoro
+uv sync                      # add --extra tts for Kokoro and its spaCy model
 uv run studio demo           # open the demo episode in the app
 uv run studio-check demo     # validate it (silent when clean)
 uv run studio-build demo -q l
