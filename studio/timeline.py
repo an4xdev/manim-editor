@@ -65,6 +65,33 @@ class Drag:
     moved: bool = False
 
 
+def media_seek(player: Any, ms: Any, play: bool = False, wanted: Any = lambda: True) -> None:
+    """Seek a QMediaPlayer (and play it). Before its media has loaded, Qt ignores setPosition, so
+    the seek waits for the load; `ms` may be a function, read then, and `wanted()` says whether
+    the seek is still asked for by then."""
+    from PySide6.QtMultimedia import QMediaPlayer
+
+    status = QMediaPlayer.MediaStatus
+    loaded = (status.LoadedMedia, status.BufferingMedia, status.BufferedMedia, status.EndOfMedia)
+
+    def go() -> None:
+        player.setPosition(int(ms() if callable(ms) else ms))
+        if play:
+            player.play()
+
+    if player.mediaStatus() in loaded:
+        go()
+        return
+
+    def on_status(s: Any) -> None:
+        if s in loaded or s == status.InvalidMedia:
+            player.mediaStatusChanged.disconnect(on_status)
+            if s != status.InvalidMedia and wanted():
+                go()
+
+    player.mediaStatusChanged.connect(on_status)
+
+
 class TimelineView(QWidget):
     playhead_moved = Signal(float)
     view_changed = Signal(float, float)  # start, end seconds visible
@@ -773,9 +800,10 @@ class Player(QObject):
         wav = self.s.episode.audio_wav(self.s.scene or "")
         if wav.exists():
             self._voice = self._media(wav)
-            if self._voice is not None:
-                self._voice.setPosition(int(t * 1000))
-                self._voice.play()
+            if (voice := self._voice) is not None:
+                media_seek(
+                    voice, lambda: self.now() * 1000, play=True, wanted=lambda: self._voice is voice
+                )
         timing = self.s.timing()
         self._effects = []
         for clip in self.s.doc.get("audio", []):

@@ -361,3 +361,17 @@ def test_thumbnails_in_the_app(win, qtbot, demo, monkeypatch):
     assert "Thumbnail: cover" in win.s.ask_claude_prompt()
     win.scene_list.setCurrentRow(0)
     assert win.s.scene == "S01" and win.dock_timeline.widget().isEnabled()
+
+
+def test_voice_plays_from_the_playhead(win, qtbot):
+    # Qt ignores setPosition until the media has loaded: the voice used to start at 0
+    win.seek(5.0)
+    win.toggle_play()
+    voice = win.player._voice
+    if voice is None:
+        win.toggle_play()
+        pytest.skip("no audio output here")
+    qtbot.waitUntil(lambda: voice.position() > 0, timeout=5000)
+    position = voice.position()
+    win.toggle_play()
+    assert position > 4500

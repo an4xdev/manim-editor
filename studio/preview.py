@@ -28,6 +28,7 @@ from studio import theme
 from studio.episode import Episode
 from studio.model import Library, Node, expand_scene
 from studio.render import SCENE_FILE, python_exe
+from studio.timeline import media_seek
 
 DEBOUNCE_MS = 2000
 
@@ -258,6 +259,7 @@ class PreviewPanel(QWidget):
         self.path: str | None = None
         self._pix: QPixmap | None = None
         self._showing_video = False
+        self._playing = False
 
     def show_video(self, path: str) -> None:
         self.path = path
@@ -302,14 +304,15 @@ class PreviewPanel(QWidget):
 
     def seek(self, t: float) -> None:
         if self.player is not None and self.path and self._showing_video:
-            self.player.setPosition(int(t * 1000))
+            media_seek(self.player, int(t * 1000))
 
     def play(self, t: float) -> None:
         if self.player is not None and self.path and self._showing_video:
-            self.player.setPosition(int(t * 1000))
-            self.player.play()
+            self._playing = True
+            media_seek(self.player, int(t * 1000), play=True, wanted=lambda: self._playing)
 
     def pause(self) -> None:
+        self._playing = False
         if self.player is not None:
             self.player.pause()
 
