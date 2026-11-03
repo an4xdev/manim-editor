@@ -24,6 +24,10 @@ PICTURE_BOTTOM = PICTURE_Y + WIDTH // 2
 TITLE_TOP = PICTURE_TOP - TITLE_GAP
 CAPTION_TOP = PICTURE_BOTTOM + CAPTION_GAP
 CAPTION_PAD = round(0.05 * HEIGHT)  # the captions start this far into their area
+WORD_GAP = 26  # px between the words of a caption
+BOX_PAD_X, BOX_PAD_Y, BOX_RADIUS = 12, 6, 14  # the box behind the word being spoken
+LINE_HEIGHT = 92  # px from one caption line to the next
+GLIDE_MS = 120  # the box slides to the next word, the word brightens, in this time
 
 
 def px_to_units_y(py: float) -> float:
@@ -45,8 +49,10 @@ def safe_zones() -> dict[str, tuple[float, float, float, float]]:
 import argparse  # noqa: E402
 import json  # noqa: E402
 import os  # noqa: E402
+import struct  # noqa: E402
 import subprocess  # noqa: E402
 import sys  # noqa: E402
+from collections.abc import Callable  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
 from dataclasses import dataclass  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -183,6 +189,99 @@ def ass_time(t: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
+def caption_font_file() -> str:
+    """The file fontconfig picks for FONT, the one libass draws with."""
+    return subprocess.run(
+        ["fc-match", "-f", "%{file}", FONT], capture_output=True, text=True, check=True
+    ).stdout
+
+
+def word_widths() -> Callable[[str], float]:
+    """Width in px of a word as libass draws it at CAPTION_SIZE. libass sizes a font so that
+    its OS/2 winAscent + winDescent span the font size."""
+    from PIL import ImageFont
+
+    path = caption_font_file()
+    data = Path(path).read_bytes()
+    tables = {
+        data[12 + 16 * i : 16 + 16 * i]: struct.unpack(">I", data[20 + 16 * i : 24 + 16 * i])[0]
+        for i in range(struct.unpack(">H", data[4:6])[0])
+    }
+    units = struct.unpack(">H", data[tables[b"head"] + 18 : tables[b"head"] + 20])[0]
+    ascent, descent = struct.unpack(">HH", data[tables[b"OS/2"] + 74 : tables[b"OS/2"] + 78])
+    font = ImageFont.truetype(path, CAPTION_SIZE * units / (ascent + descent))
+    return font.getlength
+
+
+def rounded_box(w: float, h: float, r: float) -> str:
+    """ASS drawing of a w x h rectangle with corners of radius r."""
+    k = r * 0.448  # bezier handles of a quarter circle
+    n = lambda v: f"{v:.1f}".rstrip("0").rstrip(".")  # noqa: E731
+    return " ".join(
+        [
+            f"m {n(r)} 0 l {n(w - r)} 0 b {n(w - k)} 0 {n(w)} {n(k)} {n(w)} {n(r)}",
+            f"l {n(w)} {n(h - r)} b {n(w)} {n(h - k)} {n(w - k)} {n(h)} {n(w - r)} {n(h)}",
+            f"l {n(r)} {n(h)} b {n(k)} {n(h)} 0 {n(h - k)} 0 {n(h - r)}",
+            f"l 0 {n(r)} b 0 {n(k)} {n(k)} 0 {n(r)} 0",
+        ]
+    )
+
+
+def layout(cue: list[dict], width: Callable[[str], float]) -> list[tuple[float, float, float]]:
+    """(x, y, width) of each word's centre: lines filled greedily, each centred, the first
+    CAPTION_PAD into the caption area."""
+    rows: list[list[int]] = [[]]
+    room = WIDTH - 2 * MARGIN
+    for i in range(len(cue)):
+        row = rows[-1] + [i]
+        if rows[-1] and sum(width(cue[j]["word"]) for j in row) + WORD_GAP * len(rows[-1]) > room:
+            rows.append([i])
+        else:
+            rows[-1] = row
+    out: list[tuple[float, float, float]] = [(0, 0, 0)] * len(cue)
+    for r, row in enumerate(rows):
+        widths = [width(cue[j]["word"]) for j in row]
+        x = (WIDTH - sum(widths) - WORD_GAP * (len(row) - 1)) / 2
+        y = CAPTION_TOP + CAPTION_PAD + LINE_HEIGHT / 2 + r * LINE_HEIGHT
+        for j, wj in zip(row, widths, strict=True):
+            out[j] = (x + wj / 2, y, wj)
+            x += wj + WORD_GAP
+    return out
+
+
+def caption_events(cue: list[dict], width: Callable[[str], float], text: str) -> list[str]:
+    """The cue's words, dim until spoken, then in the text colour; below them a rounded box
+    that glides from word to word as each is spoken."""
+    pos = layout(cue, width)
+    start, end = cue[0]["start"], cue[-1]["end"]
+    dim, text, ms = ass_color(DIM), ass_color(text), lambda t: round(t * 1000)
+    out = []
+    for w, (x, y, _) in zip(cue, pos, strict=True):
+        t = ms(w["start"] - start)
+        out.append(
+            f"Dialogue: 1,{ass_time(start)},{ass_time(end)},Caption,,0,0,0,,"
+            f"{{\\pos({x:.1f},{y:.1f})\\1c{dim}&\\t({t},{t + GLIDE_MS},\\1c{text}&)}}"
+            f"{w['word']}"
+        )
+    h = CAPTION_SIZE * 0.8 + 2 * BOX_PAD_Y
+    for i, (w, (x, y, ww)) in enumerate(zip(cue, pos, strict=True)):
+        bw = ww + 2 * BOX_PAD_X
+        until = cue[i + 1]["start"] if i + 1 < len(cue) else end
+        if i == 0:
+            motion = f"\\pos({x:.1f},{y:.1f})\\fad({GLIDE_MS},0)"
+        else:
+            px, py, pw = pos[i - 1]
+            motion = (
+                f"\\move({px:.1f},{py:.1f},{x:.1f},{y:.1f},0,{GLIDE_MS})"
+                f"\\fscx{100 * (pw + 2 * BOX_PAD_X) / bw:.1f}\\t(0,{GLIDE_MS},\\fscx100)"
+            )
+        out.append(
+            f"Dialogue: 0,{ass_time(w['start'])},{ass_time(until)},Box,,0,0,0,,"
+            f"{{{motion}\\p1}}{rounded_box(bw, h, BOX_RADIUS)}"
+        )
+    return out
+
+
 def ass(
     title: str, words: list[dict], duration: float, cta: str, style: dict, karaoke: bool
 ) -> str:
@@ -199,8 +298,8 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Title,{FONT},{TITLE_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{TITLE_TOP},1
-Style: Caption,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(DIM)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{CAPTION_TOP + CAPTION_PAD},1
-Style: Box,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(text)},{ass_color(box)},{ass_color(box)},0,0,0,0,100,100,0,0,3,8,0,8,{MARGIN},{MARGIN},{CAPTION_TOP + CAPTION_PAD},1
+Style: Caption,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
+Style: Box,{FONT},{CAPTION_SIZE},{ass_color(box)},{ass_color(box)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
 Style: CTA,{FONT},{CTA_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{MARGIN},{MARGIN},0,1
 
 [Events]
@@ -208,25 +307,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = [f"Dialogue: 0,{ass_time(0)},{ass_time(duration)},Title,,0,0,0,,{title}"]
     if karaoke:
-        # one pair of events per word: spoken words in the text colour, later ones dim, and on
-        # the layer below the same line, transparent but for the current word, whose glyphs
-        # get the Box style's opaque box (libass boxes only the visible glyphs)
-        hidden, shown, dim = "{\\alpha&HFF&}", "{\\alpha&H00&}", f"{{\\1c{ass_color(DIM)}&}}"
+        width = word_widths()
         for cue in group_words(words, CAPTION_CHARS):
-            ws = [w["word"] for w in cue]
-            for i, w in enumerate(cue):
-                start = w["start"]
-                end = cue[i + 1]["start"] if i + 1 < len(cue) else cue[-1]["end"]
-                before, after = " ".join(ws[:i]), " ".join(ws[i + 1 :])
-                boxed = (
-                    (f"{hidden}{before} " if before else "")
-                    + f"{shown}{ws[i]}"
-                    + (f"{hidden} {after}" if after else "")
-                )
-                spoken = " ".join(ws[: i + 1]) + (f"{dim} {after}" if after else "")
-                t = f"{ass_time(start)},{ass_time(end)}"
-                lines.append(f"Dialogue: 0,{t},Box,,0,0,0,,{boxed}")
-                lines.append(f"Dialogue: 1,{t},Caption,,0,0,0,,{spoken}")
+            lines += caption_events(cue, width, text)
     cta_text = cta.replace("\\n", "\\N").replace("\n", "\\N")
     lines.append(
         f"Dialogue: 0,{ass_time(duration)},{ass_time(duration + CTA_SECONDS)},CTA,,0,0,0,,{cta_text}"

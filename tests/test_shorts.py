@@ -56,10 +56,22 @@ def test_glide_expr_values():
 def test_ass_karaoke_and_safe_zones():
     w = words(("Hello", 0.0, 0.4), ("world.", 0.5, 1.0))
     text = ass("Title", w, 1.0, "Watch\\nmore", {"text": "#E6E6E6"}, karaoke=True)
-    assert "Dialogue: 1,0:00:00.00,0:00:00.50,Caption,,0,0,0,,Hello{\\1c&H0080726B&} world." in text
-    assert "0:00:00.50,0:00:01.00,Box,,0,0,0,,{\\alpha&HFF&}Hello {\\alpha&H00&}world." in text
+    assert "\\t(500,620,\\1c&H00E6E6E6&)}world." in text  # brightens when spoken
+    assert "\\move(" in text and "\\p1}m " in text  # the box glides to "world."
     assert "CTA,,0,0,0,,Watch\\Nmore" in text
     assert ass_color("#3DD68C") == "&H008CD63D"
     z = safe_zones()
     assert z["title"][1] == pytest.approx(4 - PICTURE_TOP / 240)
     assert isinstance(Window(0, 0, 1), Window)
+
+
+def test_layout_wraps_centres_and_keeps_the_gap():
+    from studio.shorts import CAPTION_TOP, MARGIN, WIDTH, WORD_GAP, layout
+
+    w = words(*[("word", i, i + 0.5) for i in range(20)])
+    pos = layout(w, lambda _s: 100.0)
+    rows = sorted({y for _x, y, _w in pos})
+    assert len(rows) > 1 and rows[0] > CAPTION_TOP
+    first = [x for x, y, _w in pos if y == rows[0]]
+    assert first[1] - first[0] == 100 + WORD_GAP
+    assert min(first) - 50 >= MARGIN and WIDTH - (max(first) + 50) >= MARGIN
