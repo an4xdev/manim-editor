@@ -82,10 +82,3 @@ def chapters(entries: list[tuple[float, str]]) -> str:
     for i, (start, title) in enumerate(entries):
         lines.append(f"{chapter_time(0 if i == 0 else start)} {title}")
     return "\n".join(lines) + "\n"
-
-
-def karaoke_marks(cue: list[dict]) -> list[tuple[str, int]]:
-    """(word, centiseconds until the next word starts) for an ASS `{\\kN}` line. Marks are
-    rounded before subtracting so the fill does not drift."""
-    marks = [round(w["start"] * 100) for w in cue] + [round(cue[-1]["end"] * 100)]
-    return [(w["word"], marks[i + 1] - marks[i]) for i, w in enumerate(cue)]

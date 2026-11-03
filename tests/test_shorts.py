@@ -56,7 +56,8 @@ def test_glide_expr_values():
 def test_ass_karaoke_and_safe_zones():
     w = words(("Hello", 0.0, 0.4), ("world.", 0.5, 1.0))
     text = ass("Title", w, 1.0, "Watch\\nmore", {"text": "#E6E6E6"}, karaoke=True)
-    assert "{\\k50}Hello {\\k50}world." in text
+    assert "Dialogue: 1,0:00:00.00,0:00:00.50,Caption,,0,0,0,,Hello{\\1c&H0080726B&} world." in text
+    assert "0:00:00.50,0:00:01.00,Box,,0,0,0,,{\\alpha&HFF&}Hello {\\alpha&H00&}world." in text
     assert "CTA,,0,0,0,,Watch\\Nmore" in text
     assert ass_color("#3DD68C") == "&H008CD63D"
     z = safe_zones()

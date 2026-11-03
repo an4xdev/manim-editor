@@ -74,7 +74,7 @@ The whole workflow, from text to upload, is in [PIPELINE.md](PIPELINE.md).
 ├── audio/           SNN.wav + SNN.json (word times)
 ├── scenes/SNN.json  the scene documents
 ├── elements/        the episode's own elements
-├── style.json       palette, fonts, sizes, durations, music bed, shorts' `cta`
+├── style.json       palette, fonts, sizes, durations, music bed, shorts' `cta` and `caption_highlight`
 ├── sounds/  assets/
 └── media/           renders (git-ignored)
 ```

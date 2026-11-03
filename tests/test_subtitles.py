@@ -1,4 +1,4 @@
-from studio.subtitles import chapters, group_words, karaoke_marks, srt, srt_time
+from studio.subtitles import chapters, group_words, srt, srt_time
 
 from .conftest import words
 
@@ -36,10 +36,3 @@ def test_srt_and_chapters():
     assert out.startswith("1\n00:00:00,250 --> 00:00:00,500\nHi.\n")
     assert "2\n00:00:10,250 --> 00:00:10,500\nHi.\n" in out
     assert chapters([(0.3, "Intro"), (75.2, "Router")]) == "0:00 Intro\n1:15 Router\n"
-
-
-def test_karaoke_marks_do_not_drift():
-    w = words(("a", 0.004, 0.1), ("b", 0.114, 0.2), ("c", 0.224, 0.334))
-    marks = karaoke_marks(w)
-    assert marks == [("a", 11), ("b", 11), ("c", 11)]
-    assert sum(n for _, n in marks) == round(0.334 * 100) - round(0.004 * 100)

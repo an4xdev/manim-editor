@@ -13,6 +13,7 @@ FONT = "Noto Sans"
 TITLE_SIZE, CAPTION_SIZE, CTA_SIZE = 62, 60, 76
 CAPTION_CHARS = 24
 DIM = "#6B7280"
+HIGHLIGHT = "#4C9AFF"  # the box behind the word being spoken; style.json's `caption_highlight`
 CTA = "Watch the full video\non YouTube"
 CTA_SECONDS = 3.0
 JOBS = 4
@@ -51,7 +52,7 @@ from pathlib import Path  # noqa: E402
 import numpy as np  # noqa: E402
 
 from studio.episode import Episode  # noqa: E402
-from studio.subtitles import group_words, karaoke_marks  # noqa: E402
+from studio.subtitles import group_words  # noqa: E402
 
 SAMPLE_FPS = 5
 SAMPLE_W, SAMPLE_H = 320, 180
@@ -183,7 +184,10 @@ def ass_time(t: float) -> str:
 def ass(
     title: str, words: list[dict], duration: float, cta: str, style: dict, karaoke: bool
 ) -> str:
+    from studio.model import resolve_color
+
     text = style.get("text", "#E6E6E6")
+    box = resolve_color(style.get("caption_highlight", HIGHLIGHT), style) or HIGHLIGHT
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {WIDTH}
@@ -194,6 +198,7 @@ WrapStyle: 0
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Title,{FONT},{TITLE_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{TITLE_TOP},1
 Style: Caption,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(DIM)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{CAPTION_TOP},1
+Style: Box,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(text)},{ass_color(box)},{ass_color(box)},0,0,0,0,100,100,0,0,3,8,0,8,{MARGIN},{MARGIN},{CAPTION_TOP},1
 Style: CTA,{FONT},{CTA_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{MARGIN},{MARGIN},0,1
 
 [Events]
@@ -201,10 +206,25 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = [f"Dialogue: 0,{ass_time(0)},{ass_time(duration)},Title,,0,0,0,,{title}"]
     if karaoke:
+        # one pair of events per word: spoken words in the text colour, later ones dim, and on
+        # the layer below the same line, transparent but for the current word, whose glyphs
+        # get the Box style's opaque box (libass boxes only the visible glyphs)
+        hidden, shown, dim = "{\\alpha&HFF&}", "{\\alpha&H00&}", f"{{\\1c{ass_color(DIM)}&}}"
         for cue in group_words(words, CAPTION_CHARS):
-            start, end = cue[0]["start"], cue[-1]["end"]
-            body = " ".join(f"{{\\k{n}}}{w}" for w, n in karaoke_marks(cue))
-            lines.append(f"Dialogue: 0,{ass_time(start)},{ass_time(end)},Caption,,0,0,0,,{body}")
+            ws = [w["word"] for w in cue]
+            for i, w in enumerate(cue):
+                start = w["start"]
+                end = cue[i + 1]["start"] if i + 1 < len(cue) else cue[-1]["end"]
+                before, after = " ".join(ws[:i]), " ".join(ws[i + 1 :])
+                boxed = (
+                    (f"{hidden}{before} " if before else "")
+                    + f"{shown}{ws[i]}"
+                    + (f"{hidden} {after}" if after else "")
+                )
+                spoken = " ".join(ws[: i + 1]) + (f"{dim} {after}" if after else "")
+                t = f"{ass_time(start)},{ass_time(end)}"
+                lines.append(f"Dialogue: 0,{t},Box,,0,0,0,,{boxed}")
+                lines.append(f"Dialogue: 1,{t},Caption,,0,0,0,,{spoken}")
     cta_text = cta.replace("\\n", "\\N").replace("\n", "\\N")
     lines.append(
         f"Dialogue: 0,{ass_time(duration)},{ass_time(duration + CTA_SECONDS)},CTA,,0,0,0,,{cta_text}"
@@ -252,18 +272,25 @@ def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
     from studio.model import load_scene
     from studio.render import QUALITIES, music_filter, scene_video
 
-    q = QUALITIES[quality]
     doc = load_scene(ep.scene_path(scene))
     style = ep.style()
     bg = style.get("background", "#000000")
     vertical = "vertical" in doc.get("formats", [])
-    src = (
-        scene_video(ep, scene, q, "vertical")
-        if vertical
-        else scene_video(ep, scene, q, captions=False)
+
+    def source(q: str) -> Path:
+        if vertical:
+            return scene_video(ep, scene, q, "vertical")
+        return scene_video(ep, scene, q, captions=False)
+
+    # the asked quality, else the best one rendered (the app asks at its preview quality)
+    src = next(
+        (p for p in map(source, [QUALITIES[quality], *reversed(QUALITIES.values())]) if p.exists()),
+        source(QUALITIES[quality]),
     )
     if not src.exists():
         raise RuntimeError(f"{scene}: {src.relative_to(ep.root)} not rendered yet")
+    if src != source(QUALITIES[quality]):
+        print(f"{scene}: not rendered at {QUALITIES[quality]}, using {src.relative_to(ep.root)}")
     w, h, fps, duration = probe(src)
     timing = Timing.load(ep, scene, doc)
     total = duration + CTA_SECONDS
