@@ -933,11 +933,16 @@ def generate_audio(episode: str, scenes: list[str] | None = None) -> dict[str, A
 
 @mcp.tool()
 def render_shorts(
-    episode: str, scenes: list[str] | None = None, quality: str = "l", cta: str | None = None
+    episode: str,
+    scenes: list[str] | None = None,
+    quality: str = "l",
+    cta: str | None = None,
+    join: bool = False,
 ) -> dict[str, Any]:
     """studio-shorts: vertical clips of scenes (all when omitted) from the rendered film:
     title on top, karaoke captions below, then a closing card with `cta` (default:
-    style.json's `cta`; a newline breaks the line)."""
+    style.json's `cta`; a newline breaks the line). `join` also writes
+    media/<episode>_shorts.mp4, the clips one after another."""
     from studio.render import QUALITIES
 
     if quality not in QUALITIES:
@@ -949,6 +954,7 @@ def render_shorts(
         "-q",
         quality,
         *(["--cta", cta] if cta else []),
+        *(["--join"] if join else []),
     )
 
 

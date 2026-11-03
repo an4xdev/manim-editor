@@ -57,7 +57,7 @@ uv run studio-build demo -q l
 | `studio-tts <episode> [S01 …]` | voice-over from `lector.md` with Kokoro (`--extra tts`) |
 | `studio-check <episode> [S01 \| name …] [--stills]` | one line per problem (scenes and thumbnails); `--stills` renders a frame per beat |
 | `studio-render <episode> [S01 …] [-q l\|m\|h\|p\|k] [--format vertical] [--no-captions]` | Manim renders, then the joined film with `.srt` and chapters |
-| `studio-shorts <episode> [S01 …] [-q h] [--cta "…"]` | 1080×1920 clips with title, karaoke captions and a CTA card |
+| `studio-shorts <episode> [S01 …] [-q h] [--cta "…"] [--join \| --join-only]` | 1080×1920 clips with title, karaoke captions and a CTA card; `--join` strings them into one film |
 | `studio-build <episode> [-q l]` | missing audio, the film, the renders the clips need, the clips |
 | `studio-thumbnail <episode> [name …]` | thumbnails from `thumbnails/*.json`: 1280×720 PNG (and 1080×1920 for 9:16) |
 | `studio-mcp` | the MCP server (stdio) |

@@ -290,6 +290,10 @@ class MainWindow(QMainWindow):
             ),
         )
         menu.addAction("Vertical clips (shorts)…", lambda: self.run_with_cta("studio.shorts"))
+        menu.addAction(
+            "Join vertical clips into one film",
+            lambda: self.run_tool("studio.shorts", "--join-only"),
+        )
         menu.addAction("Build everything…", lambda: self.run_with_cta("studio.build"))
         menu.addAction("Render thumbnails", lambda: self.run_tool("studio.thumbnails"))
         menu.addSeparator()

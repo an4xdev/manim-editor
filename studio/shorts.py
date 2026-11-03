@@ -1,4 +1,5 @@
-"""`studio-shorts <episode> [S01 ...] [-q h] [--cta "..."]`: a 1080x1920 clip per scene."""
+"""`studio-shorts <episode> [S01 ...] [-q h] [--cta "..."] [--join | --join-only]`: a 1080x1920
+clip per scene; --join also strings the clips into one film to watch them in a row."""
 
 from __future__ import annotations
 
@@ -374,10 +375,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("-q", "--quality", default="h")
     ap.add_argument("--cta", help="closing card; default: style.json's `cta`")
+    ap.add_argument("--join", action="store_true", help="also join the clips into one film")
+    ap.add_argument("--join-only", action="store_true", help="join the clips already made")
     args = ap.parse_args(argv)
     ep = Episode(args.episode)
     cta = args.cta or ep.style().get("cta", CTA)
     scenes = args.scenes or ep.scenes()
+    if args.join_only:
+        return join(ep, scenes)
     errors: list[str] = []
 
     def one(scene: str) -> None:
@@ -391,7 +396,27 @@ def main(argv: list[str] | None = None) -> int:
         list(pool.map(one, scenes))
     for e in errors:
         print(e, file=sys.stderr)
+    if args.join:
+        join(ep, scenes)
     return 1 if errors else 0
+
+
+def join(ep: Episode, scenes: list[str]) -> int:
+    """media/<episode>_shorts.mp4: the clips of `scenes` that exist, one after another."""
+    from studio.render import concat
+
+    clips = [ep.media / "shorts" / f"{s}.mp4" for s in scenes]
+    found = [c for c in clips if c.exists()]
+    if missing := [c.stem for c in clips if not c.exists()]:
+        print(f"no clip yet, left out: {', '.join(missing)}")
+    if not found:
+        print("no clips to join", file=sys.stderr)
+        return 1
+    dest = ep.media / f"{ep.root.name}_shorts.mp4"
+    print(f"joining {len(found)} clips…")
+    concat(found, dest)
+    print(f"shorts in a row: {dest}")
+    return 0
 
 
 if __name__ == "__main__":
