@@ -73,7 +73,7 @@ The whole workflow, from text to upload, is in [PIPELINE.md](PIPELINE.md).
 ├── timing.json      which words each beat is pinned to, plus notes
 ├── audio/           SNN.wav + SNN.json (word times)
 ├── scenes/SNN.json  the scene documents
-├── elements/        the episode's own elements
+├── elements/        (old) the episode's own elements; still read, overriding the library
 ├── style.json       palette, fonts, sizes, durations, music bed, shorts' `cta` and `caption_highlight`
 ├── sounds/  assets/
 └── media/           renders (git-ignored)
@@ -108,7 +108,7 @@ A scene document looks like this:
   | `get_scene` | document, beats, pins with seconds, words with times, style, available elements |
   | `write_scene` | validate, write with stable formatting, return the check problems |
   | `set_beats`, `pin_beat`, `set_note` | edit `animations.md` and `timing.json` (pins are renumbered) |
-  | `get_element`, `save_element` | read and write elements (episode or library) |
+  | `get_element`, `save_element` | read and write elements (saved to the library) |
   | `check` | `studio-check` |
   | `render_still` | an exact Manim frame, returned as an image |
   | `render` | `studio-render`, returns the output paths |

@@ -103,7 +103,7 @@ def test_ask_claude_prompt(win):
     assert "studio-check" in text
 
 
-def test_element_editor_saves_to_episode(win, demo, qtbot):
+def test_element_editor_saves_to_library(win, demo, qtbot):
     from studio.elements import ElementEditor
 
     ed = ElementEditor(win.s, None, win)
@@ -114,18 +114,18 @@ def test_element_editor_saves_to_episode(win, demo, qtbot):
     ed._add_child()
     ed._add_child()
     ed._moved(1, 0.5, 0.0)
-    ed._save("episode")
-    saved = json.loads((demo / "elements" / "badge.json").read_text())
+    ed._save()
+    saved = json.loads((demo.parent / "library" / "badge.json").read_text())
     assert [c["id"] for c in saved["children"]] == ["circle", "circle2"]
     assert "badge" in win.s.lib.elements
 
 
 def test_make_element_from_selection(win, demo):
     win.open_scene("S02")
-    win.s.make_element("pair", ["pc", "srv"], "episode")
+    win.s.make_element("pair", ["pc", "srv"])
     doc = scene_json(demo, "S02")
     assert [e["id"] for e in doc["elements"]][:1] == ["pair"]
-    assert (demo / "elements" / "pair.json").exists()
+    assert (demo.parent / "library" / "pair.json").exists()
 
 
 def _move_event(pos):

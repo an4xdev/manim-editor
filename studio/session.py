@@ -15,7 +15,7 @@ from typing import Any
 from PySide6.QtCore import QFileSystemWatcher, QObject, Signal
 from PySide6.QtGui import QUndoCommand, QUndoStack
 
-from studio import edits
+from studio import edits, model
 from studio.anchors import Timing
 from studio.episode import (
     ConflictError,
@@ -124,6 +124,7 @@ class Session(QObject):
         paths += list((ep.root / "thumbnails").glob("*.json"))
         paths += list((ep.root / "audio").glob("*.json"))
         paths += list((ep.root / "elements").glob("*.json"))
+        paths += list(model.LIBRARY_DIR.glob("*.json"))
         files = [str(p) for p in paths if p.exists()]
         dirs = [
             str(d)
@@ -133,6 +134,7 @@ class Session(QObject):
                 ep.root / "thumbnails",
                 ep.root / "audio",
                 ep.root / "elements",
+                model.LIBRARY_DIR,
             )
             if d.exists()
         ]
@@ -175,11 +177,11 @@ class Session(QObject):
         log.info(f"changed on disk: {path}")
         ep = self.episode
         name = path.name
-        if path.parent.name == "elements" or name == "style.json":
+        if path.parent.name in ("elements", "library") or name == "style.json":
             self.lib = Library.load(ep.root)
             self.style = ep.style()
             self._ev = None
-            self.changed.emit("elements" if path.parent.name == "elements" else "style")
+            self.changed.emit("style" if name == "style.json" else "elements")
             return
         if name == "lector.md":
             self.changed.emit("episode")
@@ -526,21 +528,19 @@ class Session(QObject):
 
     # ------------------------------------------------------------ element library
 
-    def save_element(self, element: dict, where: str = "episode") -> Path:
-        from studio.model import LIBRARY_DIR
-
-        folder = self.episode.root / "elements" if where == "episode" else LIBRARY_DIR
-        path = folder / f"{element['id']}.json"
+    def save_element(self, element: dict) -> Path:
+        """Elements are saved to the library, shared by every episode."""
+        path = model.LIBRARY_DIR / f"{element['id']}.json"
         self._write(path, element_text(element))
         self.lib = Library.load(self.episode.root)
         self._ev = None
         self.changed.emit("elements")
         return path
 
-    def make_element(self, element_id: str, ids: list[str], where: str = "episode") -> Path:
+    def make_element(self, element_id: str, ids: list[str]) -> Path:
         doc = copy.deepcopy(self.doc)
         element = edits.make_element(doc, element_id, ids)
-        path = self.save_element(element, where)
+        path = self.save_element(element)
 
         def fn() -> None:
             self.doc = doc

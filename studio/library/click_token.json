@@ -1,0 +1,10 @@
+{
+ "id": "click_token",
+ "description": "The click on its way up the client stack (S02, S03): a glowing light-grey dot, never a cursor.",
+ "params": {},
+ "children": [
+  {"id": "glow", "use": "circle", "props": {"radius": 0.24, "fill": "text", "fill_opacity": 0.25, "stroke": null}},
+  {"id": "dot", "use": "dot", "props": {"radius": 0.1, "fill": "text"}}
+ ],
+ "note": ""
+}

@@ -42,7 +42,7 @@ and the `studio-*` commands below.
 
 1. Read the scene's beats (`animations.md`, `- Beats:` under `## SNN — Title`), its pins
    (`timing.json` → `SNN.beats`), the words (`audio/SNN.json`), `style.json`, the library
-   (`studio/library/*.json`) and the episode's `elements/`.
+   (`../manim-editor/studio/library/*.json`).
 2. Write `scenes/SNN.json` (format below).
 3. `uv run studio-check <episode> SNN` — fix every line it prints; it exits 0 when clean.
 4. `uv run studio-check <episode> SNN --stills` — one still per beat per format in
@@ -115,13 +115,18 @@ in `assets/`, height; an image with `width` is cropped to fill width × height, 
 for a flash running along it, `draw_to` 0 → 1 to draw a line over a long stretch, a short
 window behind a moving dot for a trail.
 
-Use a library element (`browser`, `card`, `code_card`, `badge`, `chip`, `tag`, `router`,
-`packet`, `cursor`, `computer`, `server`) or one in the episode's `elements/` when the thing
-exists. The look is flat and filled: dark rounded bodies (`#232428`) with a thick coloured
+Use a library element when the thing exists (`browser`, `card`, `code_card`, `badge`,
+`chip`, `tag`, `router`, `cursor`, `computer`, `server`, and from layer-on-layer `packet`
+(the sealed Packet), `padlock`, `page`, `nic`, `click_token`, `client_column`, `depth_bar`,
+`frame_compact`, `frame_stored`, `frame_tagged`). The look is flat and filled: dark rounded bodies (`#232428`) with a thick coloured
 outline (4), bold labels, filled arrow tips; build new elements the same way. Text is
 centred on its x, and `$param` substitutes whole values only, so layouts are fixed: resize
 an element with `scale`, not with width parameters. When a thing appears in more than one
-scene, or has parts that move on their own, make it an element in `elements/<id>.json`:
+scene, or has parts that move on their own, make it an element in the library,
+`../manim-editor/studio/library/<id>.json` (`save_element`; Studio saves nowhere else). The
+library is shared by every episode: changing an element changes it everywhere, so check
+the other episodes and the demo (`studio-check`) after, and give colour params defaults
+that are names every episode's `style.json` has (they all start from layer-on-layer's):
 
 ```json
 {"id": "router",
@@ -153,7 +158,7 @@ scene will not render until it is re-pinned.
 ## Thumbnails
 
 A thumbnail is `thumbnails/<name>.json` (lowercase name): the scene format for one frame, no
-beats, pins, voice, actions or sounds. Build it from the episode's elements, text and arrows
+beats, pins, voice, actions or sounds. Build it from library elements, text and arrows
 in `style.json`'s colours: a short, large title (readable at 320x180), one or two elements, an
 arrow. For 9:16 add `"vertical"` to `formats` and a key at `{"seconds": 0}` per element with a
 `vertical` override. Write it with `write_scene` (or the file), check with
@@ -167,3 +172,4 @@ arrow. For 9:16 add `"vertical"` to `formats` and a key at `{"seconds": 0}` per 
 - 2026-10-28: a label inside a 3.2-wide Map box is size 22 at most; "Operating system" at 24 touches the outline.
 - 2026-10-29: `scale` shrinks an arrow's tip with its shaft. Give an `arrow` (or a path with `tip`) its real length in `end` and place it with `scale` 1; where 9:16 needs a much shorter arrow, use a second element shown only in 9:16.
 - 2026-10-29: a value glides from one key to the next even while nothing else happens, so a label keyed at 0 s and again at the start of a later beat drifts through everything between. Repeat the value on a key where it must start moving (the same as for `vertical`).
+- 2026-11-03: the episode's elements moved to the library; an episode's `elements/` is still read (and overrides the library) but nothing is saved there. `studio-check` now reports colour names missing from `style.json` (a library element's default colour can be one an episode lacks).

@@ -1,5 +1,5 @@
 """The element editor: the same drawing on one element, a child list, a parameter table,
-"Save to episode" / "Save to library"."""
+"Save to library"."""
 
 from __future__ import annotations
 
@@ -277,14 +277,12 @@ class ElementEditor(QDialog):
         self.status = QLabel("")
         self.status.setObjectName("muted")
         bottom.addWidget(self.status, 1)
-        b_ep = QPushButton("Save to episode")
-        b_ep.setObjectName("primary")
-        b_ep.clicked.connect(lambda: self._save("episode"))
         b_lib = QPushButton("Save to library")
-        b_lib.clicked.connect(lambda: self._save("library"))
+        b_lib.setObjectName("primary")
+        b_lib.clicked.connect(self._save)
         b_close = QPushButton("Close")
         b_close.clicked.connect(self.reject)
-        for w in (b_lib, b_ep, b_close):
+        for w in (b_lib, b_close):
             bottom.addWidget(w)
         lay.addLayout(bottom)
         self._refresh()
@@ -422,7 +420,7 @@ class ElementEditor(QDialog):
             self.element["params"].pop(name, None)
             self._refresh()
 
-    def _save(self, where: str) -> None:
+    def _save(self) -> None:
         errs = schema_errors(self.element, "element")
         if errs:
             QMessageBox.warning(self, "Element", "\n".join(errs[:5]))
@@ -435,5 +433,5 @@ class ElementEditor(QDialog):
         except ModelError as e:
             QMessageBox.warning(self, "Element", str(e))
             return
-        path = self.s.save_element(self.element, where)
+        path = self.s.save_element(self.element)
         self.status.setText(f"saved {path}")

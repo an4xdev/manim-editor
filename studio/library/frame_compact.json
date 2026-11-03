@@ -1,0 +1,14 @@
+{
+ "id": "frame_compact",
+ "description": "The Frame in its compact form: the Packet with three thin borders (TCP pink, IP lime, link sand), no tags. 2 × 1.3.",
+ "params": {
+
+ },
+ "children": [
+  {"id": "packet", "use": "packet", "props": {"color": "browser"}},
+  {"id": "tcp", "use": "rect", "props": {"width": 1.5999999999999999, "height": 0.8999999999999999, "corner": 0.13, "fill": null, "stroke": "envelope_tcp", "stroke_width": 2}},
+  {"id": "ip", "use": "rect", "props": {"width": 1.7999999999999998, "height": 1.1, "corner": 0.16, "fill": null, "stroke": "envelope_ip", "stroke_width": 2}},
+  {"id": "link", "use": "rect", "props": {"width": 2.0, "height": 1.3, "corner": 0.19, "fill": null, "stroke": "envelope_link", "stroke_width": 2}}
+ ],
+ "note": ""
+}

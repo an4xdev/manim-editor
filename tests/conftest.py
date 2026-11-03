@@ -8,10 +8,16 @@ DEMO = ROOT / "demo"
 
 
 @pytest.fixture
-def demo(tmp_path) -> Path:
-    """A writable copy of the demo episode (without renders)."""
+def demo(tmp_path, monkeypatch) -> Path:
+    """A writable copy of the demo episode (without renders), with a copy of the element
+    library, so tests that save elements leave the real one alone."""
+    from studio import model
+
     dest = tmp_path / "demo"
     shutil.copytree(DEMO, dest, ignore=shutil.ignore_patterns("media", "__pycache__"))
+    lib = tmp_path / "library"
+    shutil.copytree(model.LIBRARY_DIR, lib)
+    monkeypatch.setattr(model, "LIBRARY_DIR", lib)
     return dest
 
 

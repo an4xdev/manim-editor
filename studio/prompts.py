@@ -59,7 +59,7 @@ def prompt_for(session: Any, kind: str = "auto") -> str:
     if kind == "draft":
         body = (
             f"Draft scenes/{scene}.json from its beats in animations.md and its pins in timing.json. "
-            f"Reuse elements from the library and elements/ where they fit."
+            f"Reuse elements from the library where they fit."
         )
     elif kind == "notes":
         body = f"Apply the notes in {scene} and clear each note you have applied:\n" + "\n".join(

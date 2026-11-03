@@ -686,13 +686,8 @@ class MainWindow(QMainWindow):
             )
             return
         name, ok = QInputDialog.getText(self, "Make element", "Element id:")
-        if not ok or not name.strip():
-            return
-        where, ok = QInputDialog.getItem(
-            self, "Make element", "Save to:", ["episode", "library"], 0, False
-        )
-        if ok:
-            self.s.make_element(name.strip(), ids, where)
+        if ok and name.strip():
+            self.s.make_element(name.strip(), ids)
             self.refresh_elements()
 
     def _changed(self, what: str) -> None:

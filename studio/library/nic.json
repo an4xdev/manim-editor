@@ -1,0 +1,19 @@
+{
+ "id": "nic",
+ "description": "A network card seen from the side: board (1.8 × 0.9, centred), neck and connector on top, chip, pins. Pick the connector with the square / round / triangle params (opacity 1 or 0).",
+ "params": {
+  "square": {"type": "number", "default": 1.0},
+  "round": {"type": "number", "default": 0.0},
+  "triangle": {"type": "number", "default": 0.0}
+ },
+ "children": [
+  {"id": "neck", "use": "rect", "props": {"width": 0.16, "height": 0.25, "fill": "body", "stroke": "hardware", "stroke_width": 4, "y": 0.575}},
+  {"id": "square", "use": "rect", "props": {"width": 0.36, "height": 0.36, "fill": "body", "stroke": "hardware", "stroke_width": 4, "y": 0.88, "opacity": "$square"}},
+  {"id": "round", "use": "circle", "props": {"radius": 0.2, "fill": "body", "stroke": "hardware", "stroke_width": 4, "y": 0.9, "opacity": "$round"}},
+  {"id": "triangle", "use": "polygon", "props": {"points": [[0.0, 1.09], [-0.225, 0.7], [0.225, 0.7]], "fill": "body", "stroke": "hardware", "stroke_width": 4, "opacity": "$triangle"}},
+  {"id": "board", "use": "rect", "props": {"width": 1.8, "height": 0.9, "corner": 0.08, "fill": "body", "stroke": "hardware", "stroke_width": 4}},
+  {"id": "chip", "use": "rect", "props": {"width": 0.36, "height": 0.36, "corner": 0.04, "fill": null, "stroke": "hardware", "stroke_width": 3, "x": -0.45}},
+  {"id": "pin", "use": "line", "props": {"start": [0.0, -0.45], "end": [0.0, -0.59], "stroke": "hardware", "stroke_width": 3}, "repeat": 5, "spread": {"x": [-0.5, 0.5]}}
+ ],
+ "note": ""
+}

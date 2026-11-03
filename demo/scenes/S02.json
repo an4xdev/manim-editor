@@ -60,7 +60,7 @@
   {
    "id": "pkt",
    "use": "packet",
-   "props": {}
+   "props": {"color": "network"}
   }
  ],
  "tracks": [
@@ -73,6 +73,7 @@
      },
      "x": -4.3,
      "y": -0.2,
+     "scale": 0.45,
      "opacity": 0
     },
     {

@@ -1,0 +1,14 @@
+{
+ "id": "client_column",
+ "description": "The client column of the Map: Browser, Operating system and Hardware boxes (3.2 × 0.9, 0.25 apart) with their names. Hide the names with opacity keys when a scene needs bare boxes.",
+ "params": {},
+ "children": [
+  {"id": "box_browser", "use": "rect", "props": {"width": 3.2, "height": 0.9, "corner": 0.15, "fill": "body", "stroke": "browser", "stroke_width": 4, "y": 1.15}},
+  {"id": "box_os", "use": "rect", "props": {"width": 3.2, "height": 0.9, "corner": 0.15, "fill": "body", "stroke": "operating_system", "stroke_width": 4}},
+  {"id": "box_hardware", "use": "rect", "props": {"width": 3.2, "height": 0.9, "corner": 0.15, "fill": "body", "stroke": "hardware", "stroke_width": 4, "y": -1.15}},
+  {"id": "name_browser", "use": "text", "props": {"text": "Browser", "size": 22, "weight": "bold", "fill": "browser", "y": 1.15}},
+  {"id": "name_os", "use": "text", "props": {"text": "Operating system", "size": 22, "weight": "bold", "fill": "operating_system"}},
+  {"id": "name_hardware", "use": "text", "props": {"text": "Hardware", "size": 22, "weight": "bold", "fill": "hardware", "y": -1.15}}
+ ],
+ "note": ""
+}

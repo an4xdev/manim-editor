@@ -1,10 +1,26 @@
 {
  "id": "packet",
- "description": "A data packet: a small filled envelope.",
- "params": {"color": {"type": "color", "default": "network"}},
+ "description": "The Packet: rounded outline, hatching and a shut padlock on a plate (encrypted). For plain content hide the hatch* lines, the plate and the lock with opacity keys. 1.4 × 0.7.",
+ "params": {
+  "color": {"type": "color", "default": "browser"}
+ },
  "children": [
-  {"id": "body", "use": "rect", "props": {"width": 0.44, "height": 0.32, "corner": 0.05, "fill": "$color", "stroke": null}},
-  {"id": "flap", "use": "path", "props": {"points": [[-0.2, 0.14], [0.0, 0.0], [0.2, 0.14]], "stroke": "#151A21", "stroke_width": 4}}
+  {"id": "outline", "use": "rect", "props": {"width": 1.4, "height": 0.7, "corner": 0.1, "fill": "background", "stroke": "$color", "stroke_width": 4}},
+  {"id": "hatch0", "use": "line", "props": {"start": [0.5368, -0.308], "end": [0.616, -0.2288], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch1", "use": "line", "props": {"start": [0.396, -0.308], "end": [0.616, -0.088], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch2", "use": "line", "props": {"start": [0.2552, -0.308], "end": [0.616, 0.0528], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch3", "use": "line", "props": {"start": [0.1144, -0.308], "end": [0.616, 0.1936], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch4", "use": "line", "props": {"start": [-0.0264, -0.308], "end": [0.5896, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch5", "use": "line", "props": {"start": [-0.1672, -0.308], "end": [0.4488, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch6", "use": "line", "props": {"start": [-0.308, -0.308], "end": [0.308, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch7", "use": "line", "props": {"start": [-0.4488, -0.308], "end": [0.1672, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch8", "use": "line", "props": {"start": [-0.5896, -0.308], "end": [0.0264, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch9", "use": "line", "props": {"start": [-0.616, -0.1936], "end": [-0.1144, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch10", "use": "line", "props": {"start": [-0.616, -0.0528], "end": [-0.2552, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch11", "use": "line", "props": {"start": [-0.616, 0.088], "end": [-0.396, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hatch12", "use": "line", "props": {"start": [-0.616, 0.2288], "end": [-0.5368, 0.308], "stroke": "$color", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "plate", "use": "circle", "props": {"radius": 0.24, "fill": "background", "stroke": null}},
+  {"id": "lock", "use": "padlock", "props": {"y": -0.03}}
  ],
  "note": ""
 }

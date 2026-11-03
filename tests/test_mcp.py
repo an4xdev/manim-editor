@@ -111,8 +111,8 @@ def test_elements_and_check(demo):
         str(demo),
         {"id": "badge", "params": {}, "children": [{"id": "c", "use": "circle", "props": {}}]},
     )
-    assert path.endswith("elements/badge.json")
-    assert m.get_element(str(demo), "badge")["origin"] == "episode"
+    assert path.endswith("library/badge.json")
+    assert m.get_element(str(demo), "badge")["origin"] == "library"
     with pytest.raises(ValueError):
         m.save_element(str(demo), {"id": "bad", "children": [{"id": "c", "use": "nothing"}]})
     assert m.check(str(demo)) == []
@@ -175,7 +175,8 @@ def test_element_tools(demo):
     assert all(a["target"] != "timer" for a in d["actions"])
     out = m.make_element(ep, "S01", "pair", ["rect", "pointer"])
     assert (
-        out["result"].endswith("elements/pair.json") and (demo / "elements" / "pair.json").exists()
+        out["result"].endswith("library/pair.json")
+        and (demo.parent / "library" / "pair.json").exists()
     )
     assert any(e["id"] == "pair" for e in doc_of(demo)["elements"])
     with pytest.raises(ValueError, match="exists"):

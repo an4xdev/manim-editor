@@ -15,7 +15,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP, Image
 
-from studio import edits
+from studio import edits, model
 from studio.anchors import Timing
 from studio.check import check_scene
 from studio.episode import (
@@ -29,7 +29,6 @@ from studio.episode import (
     renumber_pins,
 )
 from studio.model import (
-    LIBRARY_DIR,
     Library,
     ModelError,
     element_text,
@@ -578,12 +577,10 @@ def delete_element(episode: str, scene: str, element: str) -> dict[str, Any]:
 
 
 @mcp.tool()
-def make_element(
-    episode: str, scene: str, element: str, ids: list[str], where: str = "episode"
-) -> dict[str, Any]:
+def make_element(episode: str, scene: str, element: str, ids: list[str]) -> dict[str, Any]:
     """'Make element from selection': the instances `ids` become the children of a new
-    element (saved to elements/ or, with where="library", the library), replaced in the
-    scene by one instance of it at their centre."""
+    element (saved to the library), replaced in the scene by one instance of it at their
+    centre."""
     ep = _episode(episode)
     if element in Library.load(ep.root).elements:
         raise ValueError(f"element {element!r} exists")
@@ -591,7 +588,7 @@ def make_element(
 
     def fn(doc: dict, _t: Timing) -> str:
         made.update(edits.make_element(doc, element, ids))
-        return save_element(episode, made, where)
+        return save_element(episode, made)
 
     return _edit(episode, scene, fn)
 
@@ -758,9 +755,9 @@ def delete_item(episode: str, scene: str, kind: str, index: int) -> dict[str, An
 
 
 @mcp.tool()
-def save_element(episode: str, element: dict[str, Any], where: str = "episode") -> str:
-    """Validate and write an element to the episode's elements/ (default) or the built-in
-    library (`where="library"`)."""
+def save_element(episode: str, element: dict[str, Any]) -> str:
+    """Validate and write an element to the library, shared by every episode (an episode's
+    old elements/ folder is still read and overrides it)."""
     ep = _episode(episode)
     errors = schema_errors(element, "element")
     if errors:
@@ -771,8 +768,7 @@ def save_element(episode: str, element: dict[str, Any], where: str = "episode") 
         expand({"id": "probe", "use": element["id"]}, lib)
     except ModelError as e:
         raise ValueError(str(e)) from e
-    folder = LIBRARY_DIR if where == "library" else ep.root / "elements"
-    path = folder / f"{element['id']}.json"
+    path = model.LIBRARY_DIR / f"{element['id']}.json"
     atomic_write(path, element_text(element))
     return str(path)
 

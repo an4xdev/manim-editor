@@ -1,0 +1,11 @@
+{
+ "id": "depth_bar",
+ "description": "The strip on the left edge showing which client layer we are in: Browser, Operating system, Hardware cells. Light a cell with fill_opacity 1 and opacity 1; an unlit cell has fill_opacity 0 and opacity 0.4.",
+ "params": {},
+ "children": [
+  {"id": "browser", "use": "rect", "props": {"width": 0.16, "height": 0.75, "corner": 0.04, "fill": "browser", "fill_opacity": 0.0, "stroke": "browser", "stroke_width": 2, "opacity": 0.4, "y": 0.83}},
+  {"id": "os", "use": "rect", "props": {"width": 0.16, "height": 0.75, "corner": 0.04, "fill": "operating_system", "fill_opacity": 0.0, "stroke": "operating_system", "stroke_width": 2, "opacity": 0.4}},
+  {"id": "hardware", "use": "rect", "props": {"width": 0.16, "height": 0.75, "corner": 0.04, "fill": "hardware", "fill_opacity": 0.0, "stroke": "hardware", "stroke_width": 2, "opacity": 0.4, "y": -0.83}}
+ ],
+ "note": ""
+}

@@ -25,6 +25,7 @@ from studio.model import (
     Library,
     ModelError,
     load_scene,
+    resolve_color,
     schema_errors,
 )
 from studio.shorts import safe_zones
@@ -154,7 +155,23 @@ def check_scene(ep: Episode, scene: str, lib: Library) -> list[str]:
             and not (ep.root / f).exists()
         ):
             problems.append(f"{scene}: {node.path}: file {f} not found")
-    problems += check_layout(scene, doc, ev, ep.style(), thumb)
+    style = ep.style()
+    colours = [(n.path, n.props.get(k)) for n in ev.nodes.values() for k in ("fill", "stroke")]
+    colours += [
+        (t["target"], key.get(k))
+        for t in doc.get("tracks", [])
+        for key in t["keys"]
+        for k in ("fill", "stroke")
+    ]
+    unknown: dict[str, str] = {}  # colour -> the first place it is used
+    for where, value in colours:
+        try:
+            resolve_color(value, style)
+        except ModelError:
+            unknown.setdefault(str(value), where)
+    for value, where in unknown.items():
+        problems.append(f"{scene}: {where}: unknown colour {value!r} (not in style.json)")
+    problems += check_layout(scene, doc, ev, style, thumb)
     return problems
 
 

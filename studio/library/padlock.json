@@ -1,0 +1,12 @@
+{
+ "id": "padlock",
+ "description": "A padlock: [shackle, body]. Shut it is green; open it is light grey with the shackle raised 0.07 (key the shackle's y and both colours).",
+ "params": {
+  "color": {"type": "color", "default": "network"}
+ },
+ "children": [
+  {"id": "shackle", "use": "path", "props": {"points": [[0.085, 0.1], [0.0821, 0.122], [0.0736, 0.1425], [0.0601, 0.1601], [0.0425, 0.1736], [0.022, 0.1821], [0.0, 0.185], [-0.022, 0.1821], [-0.0425, 0.1736], [-0.0601, 0.1601], [-0.0736, 0.1425], [-0.0821, 0.122], [-0.085, 0.1]], "smooth": true, "stroke": "$color", "stroke_width": 3}},
+  {"id": "body", "use": "rect", "props": {"width": 0.26, "height": 0.2, "corner": 0.04, "fill": "$color", "stroke": null}}
+ ],
+ "note": ""
+}

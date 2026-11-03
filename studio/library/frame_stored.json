@@ -1,0 +1,12 @@
+{
+ "id": "frame_stored",
+ "description": "The Frame where it is too small for three borders (S06, S07): one sand border and a larger padlock. 0.62 × 0.38.",
+ "params": {
+
+ },
+ "children": [
+  {"id": "border", "use": "rect", "props": {"width": 0.62, "height": 0.38, "corner": 0.06, "fill": "background", "stroke": "envelope_link", "stroke_width": 2}},
+  {"id": "lock", "use": "padlock", "props": {"y": -0.03, "scale": 0.85}}
+ ],
+ "note": ""
+}
