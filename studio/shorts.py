@@ -367,15 +367,9 @@ def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
             return scene_video(ep, scene, q, "vertical")
         return scene_video(ep, scene, q, captions=False)
 
-    # the asked quality, else the best one rendered (the app asks at its preview quality)
-    src = next(
-        (p for p in map(source, [QUALITIES[quality], *reversed(QUALITIES.values())]) if p.exists()),
-        source(QUALITIES[quality]),
-    )
+    src = source(QUALITIES[quality])
     if not src.exists():
-        raise RuntimeError(f"{scene}: {src.relative_to(ep.root)} not rendered yet")
-    if src != source(QUALITIES[quality]):
-        print(f"{scene}: not rendered at {QUALITIES[quality]}, using {src.relative_to(ep.root)}")
+        raise RuntimeError(f"{scene}: {src.relative_to(ep.root)} not rendered")
     w, h, fps, duration = probe(src)
     timing = Timing.load(ep, scene, doc)
     total = duration + CTA_SECONDS
@@ -452,6 +446,38 @@ def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
     return out
 
 
+def render_sources(ep: Episode, scenes: list[str], quality: str) -> list[str]:
+    """Render the clips' sources that are missing or older than what they are made from
+    (scene, voice-over, pins); returns error lines prefixed with the scene.
+    ponytail: style.json (the app saves it before every run) and library elements are not
+    compared; delete media/vertical/ after changing a colour or a library element."""
+    from studio import render
+    from studio.model import load_scene
+
+    q = render.QUALITIES[quality]
+    jobs = []
+    for s in scenes:
+        fmt = (
+            "vertical"
+            if "vertical" in load_scene(ep.scene_path(s)).get("formats", [])
+            else "horizontal"
+        )
+        job = render.Job(s, fmt, captions=False)
+        src = render.scene_video(ep, s, q, job.fmt, job.captions)
+        inputs = [ep.scene_path(s), ep.audio_wav(s), ep.timing_path]
+        newest = max((p.stat().st_mtime for p in inputs if p.exists()), default=0.0)
+        if not src.exists() or src.stat().st_mtime < newest:
+            jobs.append(job)
+    if not jobs:
+        return []
+    print(f"rendering {len(jobs)} source(s) first: {', '.join(j.scene for j in jobs)}")
+    errors = render.render_many(ep, jobs, quality)
+    failed = [
+        j.scene for j in jobs if not render.scene_video(ep, j.scene, q, j.fmt, j.captions).exists()
+    ]
+    return [f"{s}: render failed" for s in failed] + errors
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="studio-shorts", description=__doc__)
     ap.add_argument("episode")
@@ -466,9 +492,11 @@ def main(argv: list[str] | None = None) -> int:
     scenes = args.scenes or ep.scenes()
     if args.join_only:
         return join(ep, scenes)
-    errors: list[str] = []
+    errors = render_sources(ep, scenes, args.quality)
 
     def one(scene: str) -> None:
+        if any(e.startswith(f"{scene}:") for e in errors):
+            return
         print(f"{scene}: making the clip…")
         try:
             print(f"{scene}: {make_short(ep, scene, args.quality, cta)}")

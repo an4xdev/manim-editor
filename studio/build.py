@@ -1,7 +1,7 @@
 """`studio-build <episode> [-q l] [--cta "..."]`: missing audio, the film, the vertical clips.
 
-Runs studio-tts for scenes without a wav, then studio-render, the renders the vertical clips
-need (vertical or no-captions per scene) and studio-shorts; stops at the first failure.
+Runs studio-tts for scenes without a wav, then studio-render and studio-shorts (which renders
+the vertical sources it needs); stops at the first failure.
 """
 
 from __future__ import annotations
@@ -11,7 +11,6 @@ import sys
 
 from studio import render, shorts
 from studio.episode import Episode
-from studio.model import load_scene
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -34,15 +33,6 @@ def main(argv: list[str] | None = None) -> int:
 
     q = args.quality
     if render.main([str(ep.root), "-q", q]) != 0:
-        return 1
-    jobs = []
-    for s in scenes:
-        vertical = "vertical" in load_scene(ep.scene_path(s)).get("formats", [])
-        jobs.append(render.Job(s, "vertical" if vertical else "horizontal", captions=False))
-    errors = render.render_many(ep, jobs, q)
-    if errors:
-        for e in errors:
-            print(e, file=sys.stderr)
         return 1
     return shorts.main([str(ep.root), "-q", q, *(["--cta", args.cta] if args.cta else [])])
 

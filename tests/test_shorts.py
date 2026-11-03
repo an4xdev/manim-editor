@@ -75,3 +75,35 @@ def test_layout_wraps_centres_and_keeps_the_gap():
     first = [x for x, y, _w in pos if y == rows[0]]
     assert first[1] - first[0] == 100 + WORD_GAP
     assert min(first) - 50 >= MARGIN and WIDTH - (max(first) + 50) >= MARGIN
+
+
+def test_render_sources_only_missing_or_stale(demo, monkeypatch):
+    import os
+
+    from studio import render
+    from studio.episode import Episode
+    from studio.shorts import render_sources
+
+    ep = Episode(demo)
+    first, *rest = ep.scenes()
+    rendered = []
+
+    def fake(ep, jobs, quality):
+        for j in jobs:
+            p = render.scene_video(ep, j.scene, render.QUALITIES[quality], j.fmt, j.captions)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(b"")
+        rendered.append([j.scene for j in jobs])
+        return []
+
+    monkeypatch.setattr(render, "render_many", fake)
+    assert render_sources(ep, ep.scenes(), "l") == []
+    assert rendered == [ep.scenes()]  # nothing rendered yet: all
+    assert render_sources(ep, ep.scenes(), "l") == []
+    assert len(rendered) == 1  # all fresh: none
+    import time
+
+    t = time.time() + 10
+    os.utime(ep.scene_path(first), (t, t))
+    render_sources(ep, ep.scenes(), "l")
+    assert rendered[-1] == [first]  # the edited scene only
