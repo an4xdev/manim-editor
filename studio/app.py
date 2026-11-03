@@ -285,12 +285,8 @@ class MainWindow(QMainWindow):
                 "studio.render", self.s.scene, "-q", self.quality, "--no-captions"
             ),
         )
-        menu.addAction(
-            "Vertical clips (shorts)", lambda: self.run_tool("studio.shorts", "-q", self.quality)
-        )
-        menu.addAction(
-            "Build everything", lambda: self.run_tool("studio.build", "-q", self.quality)
-        )
+        menu.addAction("Vertical clips (shorts)…", lambda: self.run_with_cta("studio.shorts"))
+        menu.addAction("Build everything…", lambda: self.run_with_cta("studio.build"))
         menu.addAction("Render thumbnails", lambda: self.run_tool("studio.thumbnails"))
         menu.addSeparator()
         menu.addAction("Check episode", lambda: self.run_tool("studio.check"))
@@ -782,6 +778,14 @@ class MainWindow(QMainWindow):
         self.log.appendPlainText(line)
         if " late at " in line or "Error" in line or "error" in line:
             self.statusBar().showMessage(line)
+
+    def run_with_cta(self, module: str) -> None:
+        """Shorts and build end each clip on a card; ask for its text first."""
+        from studio.shorts import CTA
+
+        cta, ok = QInputDialog.getMultiLineText(self, "Closing card", "Call to action:", CTA)
+        if ok:
+            self.run_tool(module, "-q", self.quality, "--cta", cta)
 
     def run_tool(self, module: str, *args: str | None) -> QProcess:
         proc = QProcess(self)
