@@ -108,7 +108,7 @@ Primitives: `rect` (width, height, corner, fill, fill_opacity, stroke, stroke_wi
 `circle` (radius, …), `dot` (radius, fill), `line` / `arrow` (start, end, stroke,
 stroke_width, dashed / tip; an arrow is thick, 6, with a 0.3 filled tip by default),
 `polygon` (points, fill, stroke), `path` (points, closed, dashed, smooth, corner: radius of
-rounded joins, tip: a filled arrow tip at the end, stroke), `text` / `mono` (text, size, fill, weight), `image` / `svg` (file
+rounded joins, tip: the length of a filled arrow tip at the end, 0.3 like an arrow's; `true` means 1 and is huge, stroke), `text` / `mono` (text, size, fill, weight), `image` / `svg` (file
 in `assets/`, height; an image with `width` is cropped to fill width × height, its middle
 `focus` of the way down the picture), `group` (children). `line`, `arrow` and `path` draw only the part from `draw_from` to
 `draw_to` (fractions of their length, keyable): key both forward on a bright copy of a line
@@ -176,3 +176,4 @@ arrow. For 9:16 add `"vertical"` to `formats` and a key at `{"seconds": 0}` per 
 - 2026-11-03: `scale` thickens a line's stroke too: lines placed as a unit segment with `seg()` (scale = length) came out in different thicknesses (cores S01 beat 10). Give a `line` its real `start` / `end` at scale 1; when 9:16 needs other endpoints, use a second line shown only in 9:16.
 - 2026-11-03: masks that hide a scrolling strip outside a box must reach past the frame edge (16:9 is ±7.11 wide); a mask ending inside the frame left a sliver of strip at the edge (cores S03). A program block swapped on a box's top edge fades and scales in place: sliding it up ran into the 9:16 title area.
 - 2026-11-03: a `counter` action eases (smooth), so counters that must run at one steady rate and stop at different values (cores S04's wait counters) are one action per step of 1, each lasting the step's time. After a block drains or leaves, key its position again where it vanished, or it glides, invisible, towards its next key and shows up mid-way when it reappears.
+- 2026-11-03: elements are drawn in list order; a guide line that blocks travel along (cores S06's loop arrow) goes before the blocks in `elements`, or it covers them as they pass.
