@@ -14,8 +14,12 @@ from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QKeySe
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QColorDialog,
+    QDialog,
+    QDialogButtonBox,
     QDockWidget,
     QFileDialog,
+    QFormLayout,
     QFrame,
     QHBoxLayout,
     QInputDialog,
@@ -780,13 +784,45 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(line)
 
     def run_with_cta(self, module: str) -> None:
-        """Shorts and build end each clip on a card; ask for its text first."""
-        from studio.shorts import CTA
+        """Shorts and build: edit the closing card and the caption highlight first; both are
+        saved to style.json, where the tools read them."""
+        from studio.model import resolve_color
+        from studio.shorts import CTA, HIGHLIGHT
 
-        default = self.s.episode.style().get("cta", CTA)
-        cta, ok = QInputDialog.getMultiLineText(self, "Closing card", "Call to action:", default)
-        if ok:
-            self.run_tool(module, "-q", self.quality, "--cta", cta)
+        ep = self.s.episode
+        style = ep.style()
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Vertical clips")
+        form = QFormLayout(dlg)
+        cta = QPlainTextEdit(style.get("cta", CTA))
+        form.addRow("Closing card", cta)
+        color = QColor(resolve_color(style.get("caption_highlight", HIGHLIGHT), style) or HIGHLIGHT)
+        swatch = QPushButton()
+
+        def show(c: QColor) -> None:
+            nonlocal color
+            color = c
+            swatch.setText(c.name().upper())
+            swatch.setStyleSheet(f"background: {c.name()}")
+
+        def pick() -> None:
+            c = QColorDialog.getColor(color, dlg, "Spoken word highlight")
+            if c.isValid():
+                show(c)
+
+        show(color)
+        swatch.clicked.connect(pick)
+        form.addRow("Spoken word highlight", swatch)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(dlg.accept)
+        buttons.rejected.connect(dlg.reject)
+        form.addRow(buttons)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        ep.set_style(cta=cta.toPlainText(), caption_highlight=color.name().upper())
+        self.run_tool(module, "-q", self.quality)
 
     def run_tool(self, module: str, *args: str | None) -> QProcess:
         proc = QProcess(self)

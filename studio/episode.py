@@ -339,6 +339,25 @@ class Episode:
         p = self.root / "style.json"
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
 
+    def set_style(self, **values: str) -> None:
+        """Set top-level string values in style.json, keeping the rest of the file as written."""
+        p = self.root / "style.json"
+        text = p.read_text(encoding="utf-8") if p.exists() else "{\n}\n"
+        for key, value in values.items():
+            pair = f"{json.dumps(key)}: {json.dumps(value)}"
+            pattern = re.compile(
+                rf'^(\s*){re.escape(json.dumps(key))}\s*:\s*"(?:[^"\\]|\\.)*"', re.M
+            )
+            m = pattern.search(text)
+            if m:
+                text = text[: m.start()] + m.group(1) + pair + text[m.end() :]
+            else:
+                comma = "," if json.loads(text) else ""
+                brace = text.index("{") + 1
+                text = f"{text[:brace]}\n {pair}{comma}{text[brace:]}"
+        json.loads(text)  # still valid
+        p.write_text(text, encoding="utf-8")
+
 
 def length_off_target(duration: float, target: float) -> float | None:
     """The relative difference (-0.25 = 25 % short) when beyond TARGET_TOLERANCE, else None."""

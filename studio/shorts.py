@@ -22,6 +22,7 @@ PICTURE_TOP = PICTURE_Y - WIDTH // 2
 PICTURE_BOTTOM = PICTURE_Y + WIDTH // 2
 TITLE_TOP = PICTURE_TOP - TITLE_GAP
 CAPTION_TOP = PICTURE_BOTTOM + CAPTION_GAP
+CAPTION_PAD = round(0.05 * HEIGHT)  # the captions start this far into their area
 
 
 def px_to_units_y(py: float) -> float:
@@ -197,8 +198,8 @@ WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
 Style: Title,{FONT},{TITLE_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{TITLE_TOP},1
-Style: Caption,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(DIM)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{CAPTION_TOP},1
-Style: Box,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(text)},{ass_color(box)},{ass_color(box)},0,0,0,0,100,100,0,0,3,8,0,8,{MARGIN},{MARGIN},{CAPTION_TOP},1
+Style: Caption,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(DIM)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{CAPTION_TOP + CAPTION_PAD},1
+Style: Box,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(text)},{ass_color(box)},{ass_color(box)},0,0,0,0,100,100,0,0,3,8,0,8,{MARGIN},{MARGIN},{CAPTION_TOP + CAPTION_PAD},1
 Style: CTA,{FONT},{CTA_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{MARGIN},{MARGIN},0,1
 
 [Events]

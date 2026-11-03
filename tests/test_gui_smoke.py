@@ -447,3 +447,20 @@ def test_captions_combo_rebuilds_the_panel_without_crashing(win, qtbot, demo):
     qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rect.center())
     qtbot.wait(100)
     assert scene_json(demo)["captions"]["vertical"] == "none"
+
+
+def test_shorts_dialog_saves_cta_and_highlight(win, demo, monkeypatch):
+    from PySide6.QtWidgets import QDialog, QPlainTextEdit
+
+    calls = []
+    monkeypatch.setattr(win, "run_tool", lambda *a: calls.append(a))
+
+    def accept(dlg):
+        dlg.findChild(QPlainTextEdit).setPlainText("See more")
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(QDialog, "exec", accept)
+    win.run_with_cta("studio.shorts")
+    style = json.loads((demo / "style.json").read_text())
+    assert style["cta"] == "See more" and style["caption_highlight"].startswith("#")
+    assert calls == [("studio.shorts", "-q", win.quality)]

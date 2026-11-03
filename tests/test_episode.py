@@ -152,3 +152,15 @@ def test_thumbnail_ids_and_paths(demo):
     (demo / "thumbnails" / "zeta.json").write_text("{}")
     (demo / "thumbnails" / "alpha.json").write_text("{}")
     assert ep.thumbnails()[:1] == ["alpha"] and "zeta" in ep.thumbnails()
+
+
+def test_set_style_keeps_the_file_as_written(tmp_path):
+    from studio.episode import Episode
+
+    p = tmp_path / "style.json"
+    p.write_text('{\n "text": "#E6E6E6",\n "cta": "old \\"one\\"",\n "fonts": {"sans": "x"}\n}\n')
+    ep = Episode(tmp_path)
+    ep.set_style(cta="Full video:\nTitle", caption_highlight="#FF0000")
+    assert ep.style()["cta"] == "Full video:\nTitle"
+    assert ep.style()["caption_highlight"] == "#FF0000"
+    assert ' "fonts": {"sans": "x"}\n' in p.read_text()
