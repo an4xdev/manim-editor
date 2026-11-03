@@ -55,18 +55,20 @@ def keep_geometry(widget: QWidget, name: str) -> None:
     settings = QSettings("Studio", "Studio")
     if settings.value(f"layout/{name}"):
         widget.restoreGeometry(settings.value(f"layout/{name}"))
-    has_state = hasattr(widget, "saveState")
-    if has_state and settings.value(f"layout/{name}_state"):
-        widget.restoreState(settings.value(f"layout/{name}_state"))
+    save_state = getattr(widget, "saveState", None)
+    restore_state = getattr(widget, "restoreState", None)
+    has_state = callable(save_state) and callable(restore_state)
+    if has_state and restore_state and settings.value(f"layout/{name}_state"):
+        restore_state(settings.value(f"layout/{name}_state"))
 
     def save() -> None:
         s = QSettings("Studio", "Studio")
         s.setValue(f"layout/{name}", widget.saveGeometry())
-        if has_state:
-            s.setValue(f"layout/{name}_state", widget.saveState())
+        if has_state and save_state:
+            s.setValue(f"layout/{name}_state", save_state())
 
     timer = QTimer(widget)
-    timer.timeout.connect(lambda: widget.isVisible() and save())
+    timer.timeout.connect(lambda: save() if widget.isVisible() else None)
     timer.start(2000)
     widget.destroyed.connect(timer.stop)
     if hasattr(widget, "finished"):
