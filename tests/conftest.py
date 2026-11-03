@@ -7,6 +7,16 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMO = ROOT / "demo"
 
 
+@pytest.fixture(autouse=True, scope="session")
+def private_settings(tmp_path_factory):
+    """QSettings("Studio", "Studio") goes to a temporary folder: tests never touch the
+    author's window layout or preferences."""
+    from PySide6.QtCore import QSettings
+
+    for fmt in (QSettings.Format.NativeFormat, QSettings.Format.IniFormat):
+        QSettings.setPath(fmt, QSettings.Scope.UserScope, str(tmp_path_factory.mktemp("settings")))
+
+
 @pytest.fixture
 def demo(tmp_path, monkeypatch) -> Path:
     """A writable copy of the demo episode (without renders), with a copy of the element

@@ -468,3 +468,30 @@ def test_shorts_dialog_saves_cta_and_highlight(win, demo, monkeypatch):
 
 def test_bottom_dock_can_be_made_short(win):
     assert win.dock_timeline.minimumSizeHint().height() < 150
+
+
+def test_window_and_panel_sizes_survive_a_restart(win, qtbot, demo):
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QSplitter
+
+    from studio.preferences import keep_geometry, keep_splitter
+
+    win.resize(700, 600)
+    size = (win.width(), win.height())
+    assert size != (1500, 920)                     # not the default size
+    split = win.dock_timeline.widget()
+    split.setSizes([900, 500])
+    split.splitterMoved.emit(900, 1)              # what a drag emits
+    qtbot.wait(2300)                               # the periodic save, without closing the window
+    settings = QSettings("Studio", "Studio")
+    assert settings.value("layout/main") and settings.value("layout/main_state")
+    again = MainWindow(demo)
+    qtbot.addWidget(again)
+    assert (again.width(), again.height()) == size
+    other = QSplitter()
+    other.addWidget(QSplitter())
+    other.addWidget(QSplitter())
+    keep_splitter(other, "timeline_split")
+    saved = [int(x) for x in settings.value("layout/timeline_split")]
+    a, b = other.sizes()
+    assert abs(a / b - saved[0] / saved[1]) < 0.05    # the split keeps its proportion

@@ -44,7 +44,7 @@ from studio.bridge_server import BridgeServer
 from studio.canvas import Canvas
 from studio.elements import ElementEditor
 from studio.model import PRIMITIVES
-from studio.preferences import PreferencesDialog, Prefs
+from studio.preferences import PreferencesDialog, Prefs, keep_geometry, keep_splitter
 from studio.preview import PreviewPanel, PreviewRenderer
 from studio.properties import PropertiesPanel
 from studio.render import QUALITIES, python_exe
@@ -134,10 +134,10 @@ class MainWindow(QMainWindow):
         )
         self.statusBar().showMessage("Ready")
         settings = QSettings("Studio", "Studio")
-        if settings.value("geometry"):
-            self.restoreGeometry(settings.value("geometry"))
-        if settings.value("state"):
-            self.restoreState(settings.value("state"))
+        if not settings.value("layout/main") and settings.value("geometry"):   # from before keep_geometry
+            settings.setValue("layout/main", settings.value("geometry"))
+            settings.setValue("layout/main_state", settings.value("state"))
+        keep_geometry(self, "main")
         scenes = self.s.scenes()
         if scenes:
             self.open_scene(scenes[0])
@@ -396,6 +396,7 @@ class MainWindow(QMainWindow):
         split.addWidget(tl)
         split.addWidget(beats_scroll)
         split.setSizes([1100, 380])
+        keep_splitter(split, "timeline_split")
         self.dock_timeline = self._dock("Timeline", split, Qt.DockWidgetArea.BottomDockWidgetArea)
 
         self.log = QPlainTextEdit()
@@ -945,8 +946,8 @@ class MainWindow(QMainWindow):
         self.bridge.close()
         self.player.stop()
         settings = QSettings("Studio", "Studio")
-        settings.setValue("geometry", self.saveGeometry())
-        settings.setValue("state", self.saveState())
+        settings.setValue("layout/main", self.saveGeometry())
+        settings.setValue("layout/main_state", self.saveState())
         super().closeEvent(e)
 
 

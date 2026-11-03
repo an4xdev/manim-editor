@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from studio import theme
+from studio.preferences import keep_geometry, keep_splitter
 from studio.canvas import PAINTERS, q_image, q_svg
 from studio.geometry import local_box, transform_box, union
 from studio.model import PRIMITIVES, Library, ModelError, Node, expand, schema_errors
@@ -179,6 +180,7 @@ class ElementEditor(QDialog):
         self.s = session
         self.setWindowTitle("Element editor")
         self.resize(1100, 680)
+        keep_geometry(self, "element_editor")
         self.element: dict[str, Any] = (
             copy.deepcopy(element)
             if element
@@ -271,6 +273,7 @@ class ElementEditor(QDialog):
         rl.addWidget(hint)
         split.addWidget(right)
         split.setSizes([220, 520, 360])
+        keep_splitter(split, "element_editor_split")
         lay.addWidget(split, 1)
 
         bottom = QHBoxLayout()

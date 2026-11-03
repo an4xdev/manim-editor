@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from studio.preferences import keep_geometry
+
 # (where, gesture, what it does)
 CONTROLS: list[tuple[str, str, str]] = [
     ("Canvas", "Click", "Select an element (with the key under the playhead, if any)"),
@@ -83,6 +85,7 @@ class ControlsDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Controls")
         self.resize(820, 640)
+        keep_geometry(self, "controls")
         lay = QVBoxLayout(self)
         self.table = QTableWidget(len(CONTROLS), 3)
         self.table.setHorizontalHeaderLabels(["Where", "Gesture", "What it does"])

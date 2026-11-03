@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QSpinBox,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +37,40 @@ DEFAULTS: dict[str, Any] = {
     "log_dir": "",  # empty: the default folder
     "backup_every": 10,  # edits between scene backups; 0: off
 }
+
+
+def keep_splitter(split: QSplitter, name: str) -> None:
+    """Restore a splitter's sizes from the last run and save them whenever it is dragged."""
+    sizes = QSettings("Studio", "Studio").value(f"layout/{name}")
+    if isinstance(sizes, list) and len(sizes) == split.count():
+        split.setSizes([int(x) for x in sizes])
+    split.splitterMoved.connect(
+        lambda *_: QSettings("Studio", "Studio").setValue(f"layout/{name}", split.sizes())
+    )
+
+
+def keep_geometry(widget: QWidget, name: str) -> None:
+    """Restore a window's size and place from the last run and save them every few seconds
+    while it is open, so a killed app keeps them too. A main window keeps its docks as well."""
+    settings = QSettings("Studio", "Studio")
+    if settings.value(f"layout/{name}"):
+        widget.restoreGeometry(settings.value(f"layout/{name}"))
+    has_state = hasattr(widget, "saveState")
+    if has_state and settings.value(f"layout/{name}_state"):
+        widget.restoreState(settings.value(f"layout/{name}_state"))
+
+    def save() -> None:
+        s = QSettings("Studio", "Studio")
+        s.setValue(f"layout/{name}", widget.saveGeometry())
+        if has_state:
+            s.setValue(f"layout/{name}_state", widget.saveState())
+
+    timer = QTimer(widget)
+    timer.timeout.connect(lambda: widget.isVisible() and save())
+    timer.start(2000)
+    widget.destroyed.connect(timer.stop)
+    if hasattr(widget, "finished"):
+        widget.finished.connect(lambda *_: save())
 
 
 class Prefs:
@@ -100,6 +135,7 @@ class PreferencesDialog(QDialog):
         super().__init__(parent)
         self.prefs = prefs
         self.setWindowTitle("Preferences")
+        keep_geometry(self, "preferences")
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.auto_preview = QCheckBox("render the -ql preview after each change")
