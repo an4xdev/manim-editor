@@ -936,15 +936,19 @@ def render_shorts(
     episode: str, scenes: list[str] | None = None, quality: str = "l", cta: str | None = None
 ) -> dict[str, Any]:
     """studio-shorts: vertical clips of scenes (all when omitted) from the rendered film:
-    title on top, karaoke captions below, then a closing card with `cta` (default
-    "Watch the full video / on YouTube"; a newline breaks the line)."""
+    title on top, karaoke captions below, then a closing card with `cta` (default:
+    style.json's `cta`; a newline breaks the line)."""
     from studio.render import QUALITIES
-    from studio.shorts import CTA
 
     if quality not in QUALITIES:
         raise ValueError(f"quality is one of {', '.join(QUALITIES)}")
     return _run(
-        _episode(episode), "studio.shorts", *(scenes or []), "-q", quality, "--cta", cta or CTA
+        _episode(episode),
+        "studio.shorts",
+        *(scenes or []),
+        "-q",
+        quality,
+        *(["--cta", cta] if cta else []),
     )
 
 
@@ -953,11 +957,10 @@ def build(episode: str, quality: str = "l", cta: str | None = None) -> dict[str,
     """studio-build: missing audio, the film with captions, the vertical renders and the
     shorts (slow); `cta` is the shorts' closing card, as in render_shorts."""
     from studio.render import QUALITIES
-    from studio.shorts import CTA
 
     if quality not in QUALITIES:
         raise ValueError(f"quality is one of {', '.join(QUALITIES)}")
-    return _run(_episode(episode), "studio.build", "-q", quality, "--cta", cta or CTA)
+    return _run(_episode(episode), "studio.build", "-q", quality, *(["--cta", cta] if cta else []))
 
 
 @mcp.tool()

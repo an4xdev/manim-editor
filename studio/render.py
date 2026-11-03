@@ -7,6 +7,7 @@ media/<episode>_<quality>.mp4, mixes the music bed, and writes the .srt and chap
 from __future__ import annotations
 
 import argparse
+import itertools
 import os
 import re
 import shutil
@@ -169,12 +170,16 @@ def late_warnings(log: Path) -> list[str]:
 def render_many(ep: Episode, jobs: list[Job], quality: str, workers: int = JOBS) -> list[str]:
     """Render in parallel; returns error lines (empty when all went well)."""
     errors: list[str] = []
+    counter = itertools.count(1)  # next() is atomic across the worker threads
 
     def one(job: Job) -> None:
+        name = f"{job.scene} ({job.fmt}{'' if job.captions else ', no captions'})"
+        print(f"{name}: rendering…")
         try:
             dest = render_scene(ep, job, quality)
-            print(f"{job.scene} ({job.fmt}{'' if job.captions else ', no captions'}): {dest}")
+            print(f"[{next(counter)}/{len(jobs)}] {name}: {dest}")
         except RuntimeError as e:
+            print(f"[{next(counter)}/{len(jobs)}] {name}: failed")
             errors.append(str(e))
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -329,6 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     if errors:
         return 1
     if args.format == "horizontal" and captions:
+        print("joining the scenes into the film…")
         try:
             film = join(ep, args.quality)
         except RuntimeError as e:

@@ -18,7 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="studio-build", description=__doc__)
     ap.add_argument("episode")
     ap.add_argument("-q", "--quality", default="k", choices=list(render.QUALITIES))
-    ap.add_argument("--cta", default=shorts.CTA)
+    ap.add_argument("--cta", help="closing card of the shorts; default: style.json's `cta`")
     args = ap.parse_args(argv)
     ep = Episode(args.episode)
     scenes = ep.scenes()
@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
         for e in errors:
             print(e, file=sys.stderr)
         return 1
-    return shorts.main([str(ep.root), "-q", q, "--cta", args.cta])
+    return shorts.main([str(ep.root), "-q", q, *(["--cta", args.cta] if args.cta else [])])
 
 
 if __name__ == "__main__":

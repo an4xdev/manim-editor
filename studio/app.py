@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QProcess, QSettings, Qt, QTimer
+from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QColor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -783,7 +783,8 @@ class MainWindow(QMainWindow):
         """Shorts and build end each clip on a card; ask for its text first."""
         from studio.shorts import CTA
 
-        cta, ok = QInputDialog.getMultiLineText(self, "Closing card", "Call to action:", CTA)
+        default = self.s.episode.style().get("cta", CTA)
+        cta, ok = QInputDialog.getMultiLineText(self, "Closing card", "Call to action:", default)
         if ok:
             self.run_tool(module, "-q", self.quality, "--cta", cta)
 
@@ -813,6 +814,9 @@ class MainWindow(QMainWindow):
                 self.procs.remove(proc) if proc in self.procs else None,
             )
         )
+        env = QProcessEnvironment.systemEnvironment()
+        env.insert("PYTHONUNBUFFERED", "1")  # lines reach the log as they are printed
+        proc.setProcessEnvironment(env)
         self.procs.append(proc)
         self.dock_log.raise_()
         proc.start(python_exe(), argv)

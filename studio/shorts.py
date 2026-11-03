@@ -345,15 +345,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("episode")
     ap.add_argument("scenes", nargs="*")
     ap.add_argument("-q", "--quality", default="h")
-    ap.add_argument("--cta", default=CTA)
+    ap.add_argument("--cta", help="closing card; default: style.json's `cta`")
     args = ap.parse_args(argv)
     ep = Episode(args.episode)
+    cta = args.cta or ep.style().get("cta", CTA)
     scenes = args.scenes or ep.scenes()
     errors: list[str] = []
 
     def one(scene: str) -> None:
+        print(f"{scene}: making the clip…")
         try:
-            print(f"{scene}: {make_short(ep, scene, args.quality, args.cta)}")
+            print(f"{scene}: {make_short(ep, scene, args.quality, cta)}")
         except (RuntimeError, subprocess.CalledProcessError) as e:
             errors.append(f"{scene}: {e}")
 
