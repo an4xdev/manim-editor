@@ -118,7 +118,12 @@ class PropertiesPanel(QScrollArea):
                 w.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             if isinstance(w, QAbstractSpinBox | QComboBox | QLineEdit):
                 w.installEventFilter(self)
+        # setWidget would delete the old panel at once, possibly from inside the signal of
+        # one of its own widgets (a combo box's `activated`), which crashes Qt
+        old = self.takeWidget()
         self.setWidget(body)
+        if old is not None:
+            old.deleteLater()
 
     def set_locked(self, on: bool) -> None:
         self.locked = on

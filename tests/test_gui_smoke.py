@@ -432,3 +432,18 @@ def test_bridge_drives_the_window(win, qtbot, demo):
         call("open", scene="S09")
     win.close()
     assert not bridge.connection_file(demo).exists()
+
+
+def test_captions_combo_rebuilds_the_panel_without_crashing(win, qtbot, demo):
+    from PySide6.QtWidgets import QComboBox
+
+    win.s.select()
+    box = next(b for b in win.props.findChildren(QComboBox) if b.findText("karaoke") >= 0)
+    box.showPopup()
+    view = box.view()
+    qtbot.waitExposed(view)
+    rect = view.visualRect(view.model().index(box.findText("none"), 0))
+    # the click picks the item; `activated` rebuilds the panel while the popup still runs
+    qtbot.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=rect.center())
+    qtbot.wait(100)
+    assert scene_json(demo)["captions"]["vertical"] == "none"
