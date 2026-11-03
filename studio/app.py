@@ -379,15 +379,22 @@ class MainWindow(QMainWindow):
         scroll.setWidget(self.timeline)
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setMinimumHeight(28)  # a row or so; the dock can shrink to the waveform
         tll.addWidget(scroll, 1)
         self.waveform = WaveformView(self.s, self.timeline)
         tll.addWidget(self.waveform)
         self.hscroll = QScrollBar(Qt.Orientation.Horizontal)
         tll.addWidget(self.hscroll)
         self.beats = BeatPanel(self.s)
+        # the beat panel needs ~400 px; scrolled, it no longer holds the dock that tall
+        beats_scroll = QScrollArea()
+        beats_scroll.setWidget(self.beats)
+        beats_scroll.setWidgetResizable(True)
+        beats_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        beats_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         split = QSplitter()
         split.addWidget(tl)
-        split.addWidget(self.beats)
+        split.addWidget(beats_scroll)
         split.setSizes([1100, 380])
         self.dock_timeline = self._dock("Timeline", split, Qt.DockWidgetArea.BottomDockWidgetArea)
 

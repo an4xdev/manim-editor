@@ -464,3 +464,7 @@ def test_shorts_dialog_saves_cta_and_highlight(win, demo, monkeypatch):
     style = json.loads((demo / "style.json").read_text())
     assert style["cta"] == "See more" and style["caption_highlight"].startswith("#")
     assert calls == [("studio.shorts", "-q", win.quality)]
+
+
+def test_bottom_dock_can_be_made_short(win):
+    assert win.dock_timeline.minimumSizeHint().height() < 150
