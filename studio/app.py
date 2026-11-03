@@ -134,7 +134,9 @@ class MainWindow(QMainWindow):
         )
         self.statusBar().showMessage("Ready")
         settings = QSettings("Studio", "Studio")
-        if not settings.value("layout/main") and settings.value("geometry"):   # from before keep_geometry
+        if not settings.value("layout/main") and settings.value(
+            "geometry"
+        ):  # from before keep_geometry
             settings.setValue("layout/main", settings.value("geometry"))
             settings.setValue("layout/main_state", settings.value("state"))
         keep_geometry(self, "main")
