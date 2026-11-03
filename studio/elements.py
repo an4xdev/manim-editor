@@ -32,10 +32,10 @@ from PySide6.QtWidgets import (
 )
 
 from studio import theme
-from studio.preferences import keep_geometry, keep_splitter
 from studio.canvas import PAINTERS, q_image, q_svg
 from studio.geometry import local_box, transform_box, union
 from studio.model import PRIMITIVES, Library, ModelError, Node, expand, schema_errors
+from studio.preferences import keep_geometry, keep_splitter
 from studio.session import Session
 
 PARAM_TYPES = ["color", "number", "int", "string", "bool"]
