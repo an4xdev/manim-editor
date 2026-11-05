@@ -9,7 +9,6 @@ WIDTH, HEIGHT = 1080, 1920
 PICTURE_Y = 860
 TITLE_GAP = 220
 CAPTION_GAP = 70
-MARGIN = 70
 FONT = "Noto Sans"
 TITLE_SIZE, CAPTION_SIZE, CTA_SIZE = 62, 60, 76
 CAPTION_CHARS = 24
@@ -21,9 +20,17 @@ JOBS = 4
 
 PICTURE_TOP = PICTURE_Y - WIDTH // 2
 PICTURE_BOTTOM = PICTURE_Y + WIDTH // 2
-TITLE_TOP = PICTURE_TOP - TITLE_GAP
 CAPTION_TOP = PICTURE_BOTTOM + CAPTION_GAP
-CAPTION_PAD = round(0.05 * HEIGHT)  # the captions start this far into their area
+# The clip itself keeps clear of TikTok's interface: its tabs at the top, the buttons on the
+# right, the description at the bottom. The picture (the scene's area between the zones above)
+# is scaled down to fit between SAFE_X margins, the same on both sides so it stays centred.
+SAFE_X = 140
+SAFE_TOP = 260
+CLIP_W = WIDTH - 2 * SAFE_X
+CLIP_SCALE = CLIP_W / WIDTH
+CLIP_PIC_TOP = SAFE_TOP + 170  # below a title of up to two lines
+CLIP_PIC_H = round((CAPTION_TOP - PICTURE_TOP) * CLIP_SCALE)
+CLIP_CAPTION_TOP = CLIP_PIC_TOP + CLIP_PIC_H + 40  # two caption lines end above ~1500 px
 WORD_GAP = 26  # px between the words of a caption
 BOX_PAD_X, BOX_PAD_Y, BOX_RADIUS = 12, 6, 14  # the box behind the word being spoken
 LINE_HEIGHT = 92  # px from one caption line to the next
@@ -229,9 +236,9 @@ def rounded_box(w: float, h: float, r: float) -> str:
 
 def layout(cue: list[dict], width: Callable[[str], float]) -> list[tuple[float, float, float]]:
     """(x, y, width) of each word's centre: lines filled greedily, each centred, the first
-    CAPTION_PAD into the caption area."""
+    at the top of the clip's caption area."""
     rows: list[list[int]] = [[]]
-    room = WIDTH - 2 * MARGIN
+    room = CLIP_W
     for i in range(len(cue)):
         row = rows[-1] + [i]
         if rows[-1] and sum(width(cue[j]["word"]) for j in row) + WORD_GAP * len(rows[-1]) > room:
@@ -242,7 +249,7 @@ def layout(cue: list[dict], width: Callable[[str], float]) -> list[tuple[float, 
     for r, row in enumerate(rows):
         widths = [width(cue[j]["word"]) for j in row]
         x = (WIDTH - sum(widths) - WORD_GAP * (len(row) - 1)) / 2
-        y = CAPTION_TOP + CAPTION_PAD + LINE_HEIGHT / 2 + r * LINE_HEIGHT
+        y = CLIP_CAPTION_TOP + LINE_HEIGHT / 2 + r * LINE_HEIGHT
         for j, wj in zip(row, widths, strict=True):
             out[j] = (x + wj / 2, y, wj)
             x += wj + WORD_GAP
@@ -297,10 +304,10 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Title,{FONT},{TITLE_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{MARGIN},{MARGIN},{TITLE_TOP},1
+Style: Title,{FONT},{TITLE_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,8,{SAFE_X},{SAFE_X},{SAFE_TOP},1
 Style: Caption,{FONT},{CAPTION_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
 Style: Box,{FONT},{CAPTION_SIZE},{ass_color(box)},{ass_color(box)},&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1
-Style: CTA,{FONT},{CTA_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{MARGIN},{MARGIN},0,1
+Style: CTA,{FONT},{CTA_SIZE},{ass_color(text)},{ass_color(text)},&H00000000,&H00000000,-1,0,0,0,100,100,0,0,1,0,0,5,{SAFE_X},{SAFE_X},0,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -383,18 +390,21 @@ def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
     )
 
     if vertical:
-        pic, y = f"[0:v]scale={WIDTH}:{HEIGHT}[pic]", 0
+        zone = f"crop={WIDTH}:{CAPTION_TOP - PICTURE_TOP}:0:{PICTURE_TOP}"
+        pic = f"[0:v]scale={WIDTH}:{HEIGHT},{zone},scale={CLIP_W}:{CLIP_PIC_H}[pic]"
+        y = CLIP_PIC_TOP
     else:
         beats = [timing.beat_range(n) for n in timing.beat_numbers()] or [(0.0, duration)]
         windows = beat_windows(sample_frames(src), beats, w, h)
         pic, y = (
-            f"[0:v]{zoompan_filter(windows, [b[0] for b in beats], w, h, fps, bg)}[pic]",
-            PICTURE_TOP,
+            f"[0:v]{zoompan_filter(windows, [b[0] for b in beats], w, h, fps, bg)},"
+            f"scale={CLIP_W}:{CLIP_W}[pic]",
+            CLIP_PIC_TOP + (CLIP_PIC_H - CLIP_W) // 2,
         )
     graph = [
         pic,
         f"color=c={bg}:s={WIDTH}x{HEIGHT}:r={fps}:d={total:.3f}[base]",
-        f"[base][pic]overlay=0:{y}:eof_action=pass,ass={sub.name}[v]",
+        f"[base][pic]overlay={SAFE_X}:{y}:eof_action=pass,ass={sub.name}[v]",
         f"[0:a]apad=whole_dur={total:.3f}[voice]",
     ]
     inputs = ["-i", str(src)]

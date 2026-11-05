@@ -66,15 +66,15 @@ def test_ass_karaoke_and_safe_zones():
 
 
 def test_layout_wraps_centres_and_keeps_the_gap():
-    from studio.shorts import CAPTION_TOP, MARGIN, WIDTH, WORD_GAP, layout
+    from studio.shorts import CLIP_CAPTION_TOP, SAFE_X, WIDTH, WORD_GAP, layout
 
     w = words(*[("word", i, i + 0.5) for i in range(20)])
     pos = layout(w, lambda _s: 100.0)
     rows = sorted({y for _x, y, _w in pos})
-    assert len(rows) > 1 and rows[0] > CAPTION_TOP
+    assert len(rows) > 1 and rows[0] > CLIP_CAPTION_TOP
     first = [x for x, y, _w in pos if y == rows[0]]
     assert first[1] - first[0] == 100 + WORD_GAP
-    assert min(first) - 50 >= MARGIN and WIDTH - (max(first) + 50) >= MARGIN
+    assert min(first) - 50 >= SAFE_X and WIDTH - (max(first) + 50) >= SAFE_X
 
 
 def test_render_sources_only_missing_or_stale(demo, monkeypatch):
