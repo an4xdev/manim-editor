@@ -38,7 +38,7 @@ PARAGRAPH_GAP = 0.6
 
 # ponytail: premade voices only; add an id here to use another one
 ELEVENLABS_VOICES = {"Brian": "nPczCjzI2devNBz1zQrb"}
-ELEVENLABS_MODEL = "eleven_multilingual_v2"
+ELEVENLABS_MODEL = "eleven_v4"
 
 
 def make_pipeline() -> Any:
