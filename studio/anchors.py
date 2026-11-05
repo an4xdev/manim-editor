@@ -28,8 +28,10 @@ class Timing:
     duration: float = 0.0
 
     @classmethod
-    def load(cls, episode: Episode, scene: str, doc: dict | None = None) -> Timing:
-        data = episode.words(scene) or {"words": [], "duration": 0.0}
+    def load(
+        cls, episode: Episode, scene: str, doc: dict | None = None, fmt: str = "horizontal"
+    ) -> Timing:
+        data = episode.words(scene, fmt) or {"words": [], "duration": 0.0}
         duration = data.get("duration") or 0.0
         if doc and doc.get("duration"):
             duration = max(duration, float(doc["duration"]))

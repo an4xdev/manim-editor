@@ -231,7 +231,9 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         tb.addWidget(
             self._tool(
-                "account-voice", "Regenerate the scene's audio (Kokoro)", self.regenerate_audio
+                "account-voice",
+                "Regenerate the scene's audio (style.json's voice)",
+                self.regenerate_audio,
             )
         )
         tb.addWidget(self._tool("camera-iris", "Still at playhead (manim -s)", self.still))

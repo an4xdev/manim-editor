@@ -404,7 +404,7 @@ class JsonScene(MovingCameraScene):
         self._caption_cache: dict[str, Mobject] = {}
         scene = self.doc["id"]
         lib = Library.load(self.episode.root)
-        timing = Timing.load(self.episode, scene, self.doc)
+        timing = Timing.load(self.episode, scene, self.doc, self.fmt)
         self.ev = Evaluator(self.doc, timing, lib, self.style)
         for err in self.ev.errors:
             raise ValueError(err)
@@ -417,7 +417,7 @@ class JsonScene(MovingCameraScene):
         duration = timing.duration or 1.0
         end = min(self.still_at, duration) if self.still_at is not None else duration
 
-        voice = self.episode.audio_wav(scene)
+        voice = self.episode.audio_wav(scene, self.fmt)
         if voice.exists() and self.still_at is None:
             self.add_sound(str(voice), time_offset=0)
         if self.still_at is None:

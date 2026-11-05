@@ -4,7 +4,8 @@ Kokoro on CPU on purpose: CUDA crashed intermittently on the author's machine.
 Needs the optional extra: `uv sync --extra tts`.
 
 An episode can use ElevenLabs instead: `"voice": "elevenlabs:Brian"` in style.json, with the
-key in $ELEVENLABS_API_KEY. Every call spends credits (one per character with the default model).
+key in $ELEVENLABS_API_KEY. `"voice_shorts"` gives the vertical renders and clips their own
+voice, written to audio_shorts/. Every call spends credits (one per character with the default model).
 """
 
 from __future__ import annotations
@@ -13,8 +14,8 @@ import argparse
 import base64
 import json
 import os
-import urllib.request
 import sys
+import urllib.request
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -37,7 +38,7 @@ SAMPLE_RATE = 24000
 PARAGRAPH_GAP = 0.6
 
 # ponytail: premade voices only; add an id here to use another one
-ELEVENLABS_VOICES = {"Brian": "nPczCjzI2devNBz1zQrb"}
+ELEVENLABS_VOICES = {"Brian": "nPczCjzI2devNBz1zQrb", "Liam": "TX3LPaxmHKxFdv7VOQHJ"}
 ELEVENLABS_MODEL = "eleven_v4"
 
 
@@ -86,7 +87,9 @@ class ElevenLabs:
             raise SystemExit(f"unknown ElevenLabs voice {voice!r}: add it to ELEVENLABS_VOICES")
         self.key = os.environ.get("ELEVENLABS_API_KEY")
         if not self.key:
-            raise SystemExit("set ELEVENLABS_API_KEY (in .env next to the episodes) to use ElevenLabs")
+            raise SystemExit(
+                "set ELEVENLABS_API_KEY (in .env next to the episodes) to use ElevenLabs"
+            )
         self.voice_id = ELEVENLABS_VOICES[voice]
 
     def __call__(self, text: str, voice: str, speed: float) -> Iterable[Any]:
@@ -116,6 +119,7 @@ class ElevenLabs:
                 a["characters"],
                 a["character_start_times_seconds"],
                 a["character_end_times_seconds"],
+                strict=True,
             )
         ]
         yield NS(audio=pcm.astype(np.float32) / 32768, tokens=tokens)
@@ -131,8 +135,7 @@ def load_env(path: Path) -> None:
             os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
 
 
-def pipeline_for(episode: Episode) -> Any:
-    voice = episode.style().get("voice", "")
+def pipeline_for(episode: Episode, voice: str) -> Any:
     if voice.startswith("elevenlabs:"):
         load_env(episode.root.parent / ".env")
         return ElevenLabs(voice.split(":", 1)[1])
@@ -163,25 +166,31 @@ def generate(episode: Episode, scenes: list[str], pipeline: Any = None) -> None:
 
     sections = episode.lector()
     targets = episode.targets()
-    pipeline = pipeline or pipeline_for(episode)
-    for scene in scenes:
-        body = sections[scene]
-        audio, words = synthesize(pipeline, body)
-        duration = round(len(audio) / SAMPLE_RATE, 2)
-        wav = episode.audio_wav(scene)
-        wav.parent.mkdir(parents=True, exist_ok=True)
-        sf.write(wav, audio, SAMPLE_RATE)
-        data = {"text": normalize(body), "duration": duration, "words": words}
-        atomic_write(episode.audio_json(scene), dump_json(data))
-        target = f" (target {targets[scene]} s)" if scene in targets else ""
-        print(f"{scene}: {duration:.2f} s{target}")
-        off = length_off_target(duration, targets[scene]) if scene in targets else None
-        if off is not None:
-            print(
-                f"warning: {scene} is {off_target_text(off, targets[scene])}: "
-                "shorten or lengthen its text in lector.md",
-                file=sys.stderr,
-            )
+    style = episode.style()
+    voices = [("horizontal", style.get("voice", ""))]
+    if style.get("voice_shorts"):
+        voices.append(("vertical", style["voice_shorts"]))
+    for fmt, voice in voices:
+        pipe = pipeline or pipeline_for(episode, voice)
+        label = " (shorts)" if fmt == "vertical" else ""
+        for scene in scenes:
+            body = sections[scene]
+            audio, words = synthesize(pipe, body)
+            duration = round(len(audio) / SAMPLE_RATE, 2)
+            wav = episode.audio_wav(scene, fmt)
+            wav.parent.mkdir(parents=True, exist_ok=True)
+            sf.write(wav, audio, SAMPLE_RATE)
+            data = {"text": normalize(body), "duration": duration, "words": words}
+            atomic_write(episode.audio_json(scene, fmt), dump_json(data))
+            target = f" (target {targets[scene]} s)" if scene in targets else ""
+            print(f"{scene}{label}: {duration:.2f} s{target}")
+            off = length_off_target(duration, targets[scene]) if scene in targets else None
+            if off is not None:
+                print(
+                    f"warning: {scene}{label} is {off_target_text(off, targets[scene])}: "
+                    "shorten or lengthen its text in lector.md",
+                    file=sys.stderr,
+                )
 
 
 def main(argv: list[str] | None = None) -> int:

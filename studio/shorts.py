@@ -378,7 +378,7 @@ def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
     if not src.exists():
         raise RuntimeError(f"{scene}: {src.relative_to(ep.root)} not rendered")
     w, h, fps, duration = probe(src)
-    timing = Timing.load(ep, scene, doc)
+    timing = Timing.load(ep, scene, doc, "vertical" if vertical else "horizontal")
     total = duration + CTA_SECONDS
     out = ep.media / "shorts" / f"{scene}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -474,7 +474,7 @@ def render_sources(ep: Episode, scenes: list[str], quality: str) -> list[str]:
         )
         job = render.Job(s, fmt, captions=False)
         src = render.scene_video(ep, s, q, job.fmt, job.captions)
-        inputs = [ep.scene_path(s), ep.audio_wav(s), ep.timing_path]
+        inputs = [ep.scene_path(s), ep.audio_wav(s, fmt), ep.timing_path]
         newest = max((p.stat().st_mtime for p in inputs if p.exists()), default=0.0)
         if not src.exists() or src.stat().st_mtime < newest:
             jobs.append(job)

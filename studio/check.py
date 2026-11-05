@@ -103,6 +103,8 @@ def check_scene(ep: Episode, scene: str, lib: Library) -> list[str]:
     else:
         if ep.audio_stale(scene) and not doc.get("duration"):
             problems.append(f"{scene}: audio is missing or stale (run studio-tts)")
+        if ep.style().get("voice_shorts") and ep.audio_stale(scene, "vertical"):
+            problems.append(f"{scene}: shorts audio is missing or stale (run studio-tts)")
         for n in ep.stale_pins(scene):
             problems.append(f"{scene} beat {n}: stale pin, re-pin it")
     try:

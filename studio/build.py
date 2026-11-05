@@ -22,7 +22,9 @@ def main(argv: list[str] | None = None) -> int:
     ep = Episode(args.episode)
     scenes = ep.scenes()
 
-    missing = [s for s in scenes if not ep.audio_wav(s).exists()]
+    # ponytail: a scene missing either voice regenerates both; split if credits matter
+    fmts = ["horizontal"] + (["vertical"] if ep.style().get("voice_shorts") else [])
+    missing = [s for s in scenes if any(not ep.audio_wav(s, f).exists() for f in fmts)]
     if missing:
         try:
             from studio import tts

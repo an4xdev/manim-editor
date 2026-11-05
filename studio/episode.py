@@ -248,11 +248,17 @@ class Episode:
         suffix = "" if fmt == "horizontal" else f"_{fmt}"
         return self.media / "thumbnails" / f"{thumb}{suffix}.png"
 
-    def audio_wav(self, scene: str) -> Path:
-        return self.root / "audio" / f"{scene}.wav"
+    def audio_dir(self, fmt: str = "horizontal") -> Path:
+        """audio/, or audio_shorts/ for the vertical format when style.json has `voice_shorts`."""
+        if fmt == "vertical" and self.style().get("voice_shorts"):
+            return self.root / "audio_shorts"
+        return self.root / "audio"
 
-    def audio_json(self, scene: str) -> Path:
-        return self.root / "audio" / f"{scene}.json"
+    def audio_wav(self, scene: str, fmt: str = "horizontal") -> Path:
+        return self.audio_dir(fmt) / f"{scene}.wav"
+
+    def audio_json(self, scene: str, fmt: str = "horizontal") -> Path:
+        return self.audio_dir(fmt) / f"{scene}.json"
 
     def _read(self, path: Path) -> str:
         return path.read_text(encoding="utf-8") if path.exists() else ""
@@ -310,12 +316,12 @@ class Episode:
         atomic_write(self.timing_path, dump_json(timing))
 
     # audio
-    def words(self, scene: str) -> dict[str, Any] | None:
-        p = self.audio_json(scene)
+    def words(self, scene: str, fmt: str = "horizontal") -> dict[str, Any] | None:
+        p = self.audio_json(scene, fmt)
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
 
-    def audio_stale(self, scene: str) -> bool:
-        data = self.words(scene)
+    def audio_stale(self, scene: str, fmt: str = "horizontal") -> bool:
+        data = self.words(scene, fmt)
         if data is None:
             return True
         return data.get("text") != normalize(self.lector().get(scene, ""))

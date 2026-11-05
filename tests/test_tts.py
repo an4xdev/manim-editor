@@ -88,3 +88,13 @@ def test_load_env(tmp_path, monkeypatch):
 
     assert os.environ["STUDIO_TEST_A"] == "secret"
     assert os.environ["STUDIO_TEST_B"] == "kept"
+
+
+def test_shorts_voice_writes_its_own_audio(demo):
+    ep = Episode(demo)
+    ep.set_style(voice_shorts="elevenlabs:Liam")
+    generate(ep, ["S01"], FakePipeline())
+    assert ep.audio_dir("vertical") == demo / "audio_shorts"
+    assert ep.audio_dir("horizontal") == demo / "audio"
+    assert (demo / "audio" / "S01.wav").exists() and (demo / "audio_shorts" / "S01.wav").exists()
+    assert not ep.audio_stale("S01", "vertical")
