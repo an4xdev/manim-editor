@@ -16,6 +16,7 @@ import os
 import urllib.request
 import sys
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -85,7 +86,7 @@ class ElevenLabs:
             raise SystemExit(f"unknown ElevenLabs voice {voice!r}: add it to ELEVENLABS_VOICES")
         self.key = os.environ.get("ELEVENLABS_API_KEY")
         if not self.key:
-            raise SystemExit("set ELEVENLABS_API_KEY to use ElevenLabs")
+            raise SystemExit("set ELEVENLABS_API_KEY (in .env next to the episodes) to use ElevenLabs")
         self.voice_id = ELEVENLABS_VOICES[voice]
 
     def __call__(self, text: str, voice: str, speed: float) -> Iterable[Any]:
@@ -120,9 +121,20 @@ class ElevenLabs:
         yield NS(audio=pcm.astype(np.float32) / 32768, tokens=tokens)
 
 
+def load_env(path: Path) -> None:
+    """KEY=value lines of a .env file into os.environ; variables already set win."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.strip().removeprefix("export ").partition("=")
+        if sep and key and not key.startswith("#"):
+            os.environ.setdefault(key.strip(), value.strip().strip("\"'"))
+
+
 def pipeline_for(episode: Episode) -> Any:
     voice = episode.style().get("voice", "")
     if voice.startswith("elevenlabs:"):
+        load_env(episode.root.parent / ".env")
         return ElevenLabs(voice.split(":", 1)[1])
     return make_pipeline()
 

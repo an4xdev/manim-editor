@@ -75,3 +75,16 @@ def test_elevenlabs_alignment_becomes_words(monkeypatch):
         {"word": "Hi,", "start": 0.0, "end": 0.3, "paragraph": 0},
         {"word": "you.", "start": 0.4, "end": 0.8, "paragraph": 0},
     ]
+
+
+def test_load_env(tmp_path, monkeypatch):
+    from studio.tts import load_env
+
+    monkeypatch.delenv("STUDIO_TEST_A", raising=False)
+    monkeypatch.setenv("STUDIO_TEST_B", "kept")
+    (tmp_path / ".env").write_text('# key\nSTUDIO_TEST_A="secret"\nSTUDIO_TEST_B=new\n')
+    load_env(tmp_path / ".env")
+    import os
+
+    assert os.environ["STUDIO_TEST_A"] == "secret"
+    assert os.environ["STUDIO_TEST_B"] == "kept"
