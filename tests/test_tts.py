@@ -47,3 +47,31 @@ def test_generate_offsets_paragraphs(demo, capsys):
     second = [w for w in data["words"] if w["paragraph"] == 1]
     assert second[0]["start"] == 1.6 and second[1]["start"] == 1.8
     assert "S01: 2.60 s (target 12 s)" in capsys.readouterr().out
+
+
+def test_elevenlabs_alignment_becomes_words(monkeypatch):
+    import base64
+    import io
+
+    from studio import tts
+
+    text = "Hi, you."
+    starts = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]
+    body = {
+        "audio_base64": base64.b64encode(np.zeros(SAMPLE_RATE, dtype="<i2").tobytes()).decode(),
+        "alignment": {
+            "characters": list(text),
+            "character_start_times_seconds": starts,
+            "character_end_times_seconds": [s + 0.1 for s in starts],
+        },
+    }
+    monkeypatch.setenv("ELEVENLABS_API_KEY", "test")
+    monkeypatch.setattr(
+        tts.urllib.request, "urlopen", lambda req, timeout: io.BytesIO(json.dumps(body).encode())
+    )
+    audio, words = tts.synthesize(tts.ElevenLabs("Brian"), text)
+    assert len(audio) == SAMPLE_RATE
+    assert words == [
+        {"word": "Hi,", "start": 0.0, "end": 0.3, "paragraph": 0},
+        {"word": "you.", "start": 0.4, "end": 0.8, "paragraph": 0},
+    ]

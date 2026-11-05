@@ -918,7 +918,8 @@ def _run(ep: Episode, module: str, *args: str) -> dict[str, Any]:
 @mcp.tool()
 def generate_audio(episode: str, scenes: list[str] | None = None) -> dict[str, Any]:
     """studio-tts: (re)generate the voice-over of scenes (all when omitted) from lector.md
-    with Kokoro: audio/<scene>.wav and the word times. Needs the [tts] extra. Pins whose
+    with Kokoro, or ElevenLabs when style.json has "voice": "elevenlabs:<name>" (spends
+    credits): audio/<scene>.wav and the word times. Needs the [tts] extra. Pins whose
     words changed become stale (list_scenes)."""
     ep = _episode(episode)
     for scene in scenes or []:

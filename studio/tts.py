@@ -2,11 +2,18 @@
 
 Kokoro on CPU on purpose: CUDA crashed intermittently on the author's machine.
 Needs the optional extra: `uv sync --extra tts`.
+
+An episode can use ElevenLabs instead: `"voice": "elevenlabs:Brian"` in style.json, with the
+key in $ELEVENLABS_API_KEY. Every call spends credits (one per character with the default model).
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
+import json
+import os
+import urllib.request
 import sys
 from collections.abc import Iterable
 from typing import Any
@@ -27,6 +34,10 @@ VOICE = "am_michael"
 SPEED = 1.0
 SAMPLE_RATE = 24000
 PARAGRAPH_GAP = 0.6
+
+# ponytail: premade voices only; add an id here to use another one
+ELEVENLABS_VOICES = {"Brian": "nPczCjzI2devNBz1zQrb"}
+ELEVENLABS_MODEL = "eleven_multilingual_v2"
 
 
 def make_pipeline() -> Any:
@@ -65,6 +76,57 @@ def merge_tokens(tokens: Iterable[Any], offset: float, paragraph: int) -> list[d
     return words
 
 
+class ElevenLabs:
+    """Callable like a Kokoro pipeline: yields one result per paragraph, with one token per
+    character of ElevenLabs' alignment, so merge_tokens turns them into words."""
+
+    def __init__(self, voice: str) -> None:
+        if voice not in ELEVENLABS_VOICES:
+            raise SystemExit(f"unknown ElevenLabs voice {voice!r}: add it to ELEVENLABS_VOICES")
+        self.key = os.environ.get("ELEVENLABS_API_KEY")
+        if not self.key:
+            raise SystemExit("set ELEVENLABS_API_KEY to use ElevenLabs")
+        self.voice_id = ELEVENLABS_VOICES[voice]
+
+    def __call__(self, text: str, voice: str, speed: float) -> Iterable[Any]:
+        from types import SimpleNamespace as NS
+
+        url = (
+            f"https://api.elevenlabs.io/v1/text-to-speech/{self.voice_id}/with-timestamps"
+            f"?output_format=pcm_{SAMPLE_RATE}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=json.dumps({"text": text, "model_id": ELEVENLABS_MODEL}).encode(),
+            headers={"xi-api-key": self.key, "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                data = json.load(r)
+        except urllib.error.HTTPError as e:
+            raise SystemExit(f"ElevenLabs: {e.code} {e.read().decode(errors='replace')}") from e
+        pcm = np.frombuffer(base64.b64decode(data["audio_base64"]), dtype="<i2")
+        a = data["alignment"]
+        tokens = [
+            NS(text="", start_ts=None, end_ts=None, whitespace=True)
+            if c.isspace()
+            else NS(text=c, start_ts=st, end_ts=en, whitespace=False)
+            for c, st, en in zip(
+                a["characters"],
+                a["character_start_times_seconds"],
+                a["character_end_times_seconds"],
+            )
+        ]
+        yield NS(audio=pcm.astype(np.float32) / 32768, tokens=tokens)
+
+
+def pipeline_for(episode: Episode) -> Any:
+    voice = episode.style().get("voice", "")
+    if voice.startswith("elevenlabs:"):
+        return ElevenLabs(voice.split(":", 1)[1])
+    return make_pipeline()
+
+
 def synthesize(pipeline: Any, body: str) -> tuple[np.ndarray, list[dict]]:
     chunks: list[np.ndarray] = []
     words: list[dict] = []
@@ -89,7 +151,7 @@ def generate(episode: Episode, scenes: list[str], pipeline: Any = None) -> None:
 
     sections = episode.lector()
     targets = episode.targets()
-    pipeline = pipeline or make_pipeline()
+    pipeline = pipeline or pipeline_for(episode)
     for scene in scenes:
         body = sections[scene]
         audio, words = synthesize(pipeline, body)
