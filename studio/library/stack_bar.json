@@ -1,0 +1,20 @@
+{
+ "id": "stack_bar",
+ "description": "tcp-ip's Depth bar: the strip on the left edge with the three layers the episode climbs, Link (bottom), Internet, Transport (top), each a cell with its name beside it. Light a layer with opacity 1 on the cell group and fill_opacity 1 on its box; an unlit layer has opacity 0.4 and fill_opacity 0.",
+ "params": {},
+ "children": [
+  {"id": "transport", "use": "group", "props": {"y": 0.83, "opacity": 0.4}, "children": [
+   {"id": "box", "use": "rect", "props": {"width": 0.16, "height": 0.75, "corner": 0.04, "fill": "envelope_tcp", "fill_opacity": 0.0, "stroke": "envelope_tcp", "stroke_width": 2}},
+   {"id": "label", "use": "text", "props": {"text": "Transport", "size": 14, "weight": "bold", "fill": "envelope_tcp", "x": 0.63}}
+  ]},
+  {"id": "internet", "use": "group", "props": {"opacity": 0.4}, "children": [
+   {"id": "box", "use": "rect", "props": {"width": 0.16, "height": 0.75, "corner": 0.04, "fill": "envelope_ip", "fill_opacity": 0.0, "stroke": "envelope_ip", "stroke_width": 2}},
+   {"id": "label", "use": "text", "props": {"text": "Internet", "size": 14, "weight": "bold", "fill": "envelope_ip", "x": 0.58}}
+  ]},
+  {"id": "link", "use": "group", "props": {"y": -0.83, "opacity": 0.4}, "children": [
+   {"id": "box", "use": "rect", "props": {"width": 0.16, "height": 0.75, "corner": 0.04, "fill": "envelope_link", "fill_opacity": 0.0, "stroke": "envelope_link", "stroke_width": 2}},
+   {"id": "label", "use": "text", "props": {"text": "Link", "size": 14, "weight": "bold", "fill": "envelope_link", "x": 0.37}}
+  ]}
+ ],
+ "note": ""
+}
