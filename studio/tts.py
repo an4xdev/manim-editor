@@ -85,7 +85,7 @@ class ElevenLabs:
     def __init__(self, voice: str) -> None:
         if voice not in ELEVENLABS_VOICES:
             raise SystemExit(f"unknown ElevenLabs voice {voice!r}: add it to ELEVENLABS_VOICES")
-        self.key = os.environ.get("ELEVENLABS_API_KEY")
+        self.key = os.environ.get("ELEVENLABS_API_KEY", "")
         if not self.key:
             raise SystemExit(
                 "set ELEVENLABS_API_KEY (in .env next to the episodes) to use ElevenLabs"
