@@ -1,0 +1,29 @@
+{
+ "id": "frame_bar",
+ "description": "tcp-ip's Frame bar: the Ethernet frame drawn flat, 11 wide, six sand fields left to right preamble, dst, src, type, payload, fcs, each a group with box, name and (MAC, type, FCS) size. Light a field with fill_opacity 0.3 on its box; hide names with opacity 0 on field.name for an unnamed bar.",
+ "params": {},
+ "children": [
+ {"id": "preamble", "use": "group", "props": {"x": -4.8}, "children": [
+  {"id": "box", "use": "rect", "props": {"width": 1.4, "height": 1.0, "corner": 0.06, "fill": "envelope_link", "fill_opacity": 0.0, "stroke": "envelope_link", "stroke_width": 4}},
+  {"id": "name", "use": "text", "props": {"text": "Preamble", "size": 18, "weight": "bold", "fill": "text", "y": 0.0}}]},
+ {"id": "dst", "use": "group", "props": {"x": -2.85}, "children": [
+  {"id": "box", "use": "rect", "props": {"width": 2.5, "height": 1.0, "corner": 0.06, "fill": "envelope_link", "fill_opacity": 0.0, "stroke": "envelope_link", "stroke_width": 4}},
+  {"id": "name", "use": "text", "props": {"text": "Destination MAC", "size": 18, "weight": "bold", "fill": "text", "y": 0.2}},
+  {"id": "size", "use": "text", "props": {"text": "6 B", "size": 16, "weight": "bold", "fill": "muted", "y": -0.22}}]},
+ {"id": "src", "use": "group", "props": {"x": -0.35}, "children": [
+  {"id": "box", "use": "rect", "props": {"width": 2.5, "height": 1.0, "corner": 0.06, "fill": "envelope_link", "fill_opacity": 0.0, "stroke": "envelope_link", "stroke_width": 4}},
+  {"id": "name", "use": "text", "props": {"text": "Source MAC", "size": 18, "weight": "bold", "fill": "text", "y": 0.2}},
+  {"id": "size", "use": "text", "props": {"text": "6 B", "size": 16, "weight": "bold", "fill": "muted", "y": -0.22}}]},
+ {"id": "type", "use": "group", "props": {"x": 1.35}, "children": [
+  {"id": "box", "use": "rect", "props": {"width": 0.9, "height": 1.0, "corner": 0.06, "fill": "envelope_link", "fill_opacity": 0.0, "stroke": "envelope_link", "stroke_width": 4}},
+  {"id": "name", "use": "text", "props": {"text": "Type", "size": 18, "weight": "bold", "fill": "text", "y": 0.2}},
+  {"id": "size", "use": "text", "props": {"text": "2 B", "size": 16, "weight": "bold", "fill": "muted", "y": -0.22}}]},
+ {"id": "payload", "use": "group", "props": {"x": 3.2}, "children": [
+  {"id": "box", "use": "rect", "props": {"width": 2.8, "height": 1.0, "corner": 0.06, "fill": "envelope_link", "fill_opacity": 0.0, "stroke": "envelope_link", "stroke_width": 4}},
+  {"id": "name", "use": "text", "props": {"text": "Payload", "size": 18, "weight": "bold", "fill": "text", "y": 0.0}}]},
+ {"id": "fcs", "use": "group", "props": {"x": 5.05}, "children": [
+  {"id": "box", "use": "rect", "props": {"width": 0.9, "height": 1.0, "corner": 0.06, "fill": "envelope_link", "fill_opacity": 0.0, "stroke": "envelope_link", "stroke_width": 4}},
+  {"id": "name", "use": "text", "props": {"text": "FCS", "size": 18, "weight": "bold", "fill": "text", "y": 0.2}},
+  {"id": "size", "use": "text", "props": {"text": "4 B", "size": 16, "weight": "bold", "fill": "muted", "y": -0.22}}]}
+ ]
+}
