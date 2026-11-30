@@ -295,6 +295,17 @@ class MainWindow(QMainWindow):
         )
         menu.addAction("Vertical clips (shorts)…", lambda: self.run_with_cta("studio.shorts"))
         menu.addAction(
+            "Shorts cover at playhead",
+            lambda: self.run_tool(
+                "studio.shorts",
+                self.s.scene,
+                "-q",
+                self.quality,
+                "--cover",
+                f"{self.timeline.t:.2f}",
+            ),
+        )
+        menu.addAction(
             "Join vertical clips into one film",
             lambda: self.run_tool("studio.shorts", "--join-only"),
         )

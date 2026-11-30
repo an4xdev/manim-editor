@@ -1,5 +1,7 @@
-"""`studio-shorts <episode> [S01 ...] [-q h] [--cta "..."] [--join | --join-only]`: a 1080x1920
-clip per scene; --join also strings the clips into one film to watch them in a row."""
+"""`studio-shorts <episode> [S01 ...] [-q h] [--cta "..."] [--join | --join-only] [--cover T]`:
+a 1080x1920 clip per scene; --join also strings the clips into one film to watch them in a row;
+--cover T writes media/shorts/<scene>_cover.png instead: the clip's frame at T seconds, with
+the title and without captions."""
 
 from __future__ import annotations
 
@@ -359,7 +361,9 @@ def scene_start_in_film(ep: Episode, scene: str) -> float:
     return t
 
 
-def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
+def make_short(
+    ep: Episode, scene: str, quality: str, cta: str = CTA, cover: float | None = None
+) -> Path:
     from studio.anchors import Timing
     from studio.model import load_scene
     from studio.render import QUALITIES, music_filter, scene_video
@@ -380,10 +384,12 @@ def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
     w, h, fps, duration = probe(src)
     timing = Timing.load(ep, scene, doc, "vertical" if vertical else "horizontal")
     total = duration + CTA_SECONDS
-    out = ep.media / "shorts" / f"{scene}.mp4"
+    if cover is not None and not 0 <= cover < duration:
+        raise RuntimeError(f"cover at {cover} s is outside the scene (0-{duration:.2f} s)")
+    out = ep.media / "shorts" / (f"{scene}_cover.png" if cover is not None else f"{scene}.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
     sub = out.with_suffix(".ass")
-    karaoke = doc.get("captions", {}).get("vertical", "karaoke") == "karaoke"
+    karaoke = cover is None and doc.get("captions", {}).get("vertical", "karaoke") == "karaoke"
     sub.write_text(
         ass(ep.titles().get(scene, scene), timing.words, duration, cta, style, karaoke),
         encoding="utf-8",
@@ -407,6 +413,29 @@ def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
         f"[base][pic]overlay={SAFE_X}:{y}:eof_action=pass,ass={sub.name}[v]",
         f"[0:a]apad=whole_dur={total:.3f}[voice]",
     ]
+    if cover is not None:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(src),
+                "-filter_complex",
+                ";".join(graph[:3]),
+                "-map",
+                "[v]",
+                "-ss",
+                f"{cover:.3f}",
+                "-frames:v",
+                "1",
+                out.name,
+            ],
+            check=True,
+            cwd=out.parent,
+        )
+        return out
     inputs = ["-i", str(src)]
     music = style.get("music")
     if music and (ep.root / music["file"]).exists():
@@ -496,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cta", help="closing card; default: style.json's `cta`")
     ap.add_argument("--join", action="store_true", help="also join the clips into one film")
     ap.add_argument("--join-only", action="store_true", help="join the clips already made")
+    ap.add_argument("--cover", type=float, metavar="T", help="only a cover: the frame at T s")
     args = ap.parse_args(argv)
     ep = Episode(args.episode)
     cta = args.cta or ep.style().get("cta", CTA)
@@ -509,7 +539,7 @@ def main(argv: list[str] | None = None) -> int:
             return
         print(f"{scene}: making the clip…")
         try:
-            print(f"{scene}: {make_short(ep, scene, args.quality, cta)}")
+            print(f"{scene}: {make_short(ep, scene, args.quality, cta, args.cover)}")
         except (RuntimeError, subprocess.CalledProcessError) as e:
             errors.append(f"{scene}: {e}")
 

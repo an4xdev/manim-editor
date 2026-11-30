@@ -936,11 +936,13 @@ def render_shorts(
     quality: str = "l",
     cta: str | None = None,
     join: bool = False,
+    cover: float | None = None,
 ) -> dict[str, Any]:
     """studio-shorts: vertical clips of scenes (all when omitted) from the rendered film:
     title on top, karaoke captions below, then a closing card with `cta` (default:
     style.json's `cta`; a newline breaks the line). `join` also writes
-    media/<episode>_shorts.mp4, the clips one after another."""
+    media/<episode>_shorts.mp4, the clips one after another. `cover` (seconds into the
+    scene) makes only media/shorts/<scene>_cover.png: that frame, title on, no captions."""
     from studio.render import QUALITIES
 
     if quality not in QUALITIES:
@@ -953,6 +955,7 @@ def render_shorts(
         quality,
         *(["--cta", cta] if cta else []),
         *(["--join"] if join else []),
+        *(["--cover", str(cover)] if cover is not None else []),
     )
 
 
