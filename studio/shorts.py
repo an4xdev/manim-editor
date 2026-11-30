@@ -1,7 +1,8 @@
 """`studio-shorts <episode> [S01 ...] [-q h] [--cta "..."] [--join | --join-only] [--cover T]`:
 a 1080x1920 clip per scene; --join also strings the clips into one film to watch them in a row;
---cover T writes media/shorts/<scene>_cover.png instead: the clip's frame at T seconds, with
-the title and without captions."""
+--cover T writes media/shorts/<scene>_cover.png instead: the scene's vertical frame at T
+seconds (one Manim still, no clip rendered), framed like the clip, with the title and without
+captions."""
 
 from __future__ import annotations
 
@@ -361,9 +362,7 @@ def scene_start_in_film(ep: Episode, scene: str) -> float:
     return t
 
 
-def make_short(
-    ep: Episode, scene: str, quality: str, cta: str = CTA, cover: float | None = None
-) -> Path:
+def make_short(ep: Episode, scene: str, quality: str, cta: str = CTA) -> Path:
     from studio.anchors import Timing
     from studio.model import load_scene
     from studio.render import QUALITIES, music_filter, scene_video
@@ -384,12 +383,10 @@ def make_short(
     w, h, fps, duration = probe(src)
     timing = Timing.load(ep, scene, doc, "vertical" if vertical else "horizontal")
     total = duration + CTA_SECONDS
-    if cover is not None and not 0 <= cover < duration:
-        raise RuntimeError(f"cover at {cover} s is outside the scene (0-{duration:.2f} s)")
-    out = ep.media / "shorts" / (f"{scene}_cover.png" if cover is not None else f"{scene}.mp4")
+    out = ep.media / "shorts" / f"{scene}.mp4"
     out.parent.mkdir(parents=True, exist_ok=True)
     sub = out.with_suffix(".ass")
-    karaoke = cover is None and doc.get("captions", {}).get("vertical", "karaoke") == "karaoke"
+    karaoke = doc.get("captions", {}).get("vertical", "karaoke") == "karaoke"
     sub.write_text(
         ass(ep.titles().get(scene, scene), timing.words, duration, cta, style, karaoke),
         encoding="utf-8",
@@ -413,29 +410,6 @@ def make_short(
         f"[base][pic]overlay={SAFE_X}:{y}:eof_action=pass,ass={sub.name}[v]",
         f"[0:a]apad=whole_dur={total:.3f}[voice]",
     ]
-    if cover is not None:
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-v",
-                "error",
-                "-i",
-                str(src),
-                "-filter_complex",
-                ";".join(graph[:3]),
-                "-map",
-                "[v]",
-                "-ss",
-                f"{cover:.3f}",
-                "-frames:v",
-                "1",
-                out.name,
-            ],
-            check=True,
-            cwd=out.parent,
-        )
-        return out
     inputs = ["-i", str(src)]
     music = style.get("music")
     if music and (ep.root / music["file"]).exists():
@@ -482,6 +456,36 @@ def make_short(
         check=True,
         cwd=out.parent,
     )
+    return out
+
+
+def make_cover(ep: Episode, scene: str, quality: str, t: float) -> Path:
+    from studio.model import load_scene
+    from studio.render import render_still
+
+    if "vertical" not in load_scene(ep.scene_path(scene)).get("formats", []):
+        raise RuntimeError("a cover needs the scene's vertical layout")
+    duration = (ep.words(scene) or {}).get("duration", 0.0)
+    if not 0 <= t < duration:
+        raise RuntimeError(f"cover at {t} s is outside the scene (0-{duration:.2f} s)")
+    style = ep.style()
+    out = ep.media / "shorts" / f"{scene}_cover.png"
+    frame = render_still(ep, scene, t, "vertical", out.with_suffix(".frame.png"), quality, False)
+    sub = out.with_suffix(".ass")
+    sub.write_text(ass(ep.titles().get(scene, scene), [], 1.0, "", style, False), encoding="utf-8")
+    zone = f"crop={WIDTH}:{CAPTION_TOP - PICTURE_TOP}:0:{PICTURE_TOP}"
+    graph = (
+        f"[0:v]scale={WIDTH}:{HEIGHT},{zone},scale={CLIP_W}:{CLIP_PIC_H}[pic];"
+        f"color=c={style.get('background', '#000000')}:s={WIDTH}x{HEIGHT}:d=1[base];"
+        f"[base][pic]overlay={SAFE_X}:{CLIP_PIC_TOP},ass={sub.name}[v]"
+    )
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", frame.name, "-filter_complex", graph]
+        + ["-map", "[v]", "-frames:v", "1", out.name],
+        check=True,
+        cwd=out.parent,
+    )
+    frame.unlink()
     return out
 
 
@@ -532,6 +536,11 @@ def main(argv: list[str] | None = None) -> int:
     scenes = args.scenes or ep.scenes()
     if args.join_only:
         return join(ep, scenes)
+    if args.cover is not None:
+        for scene in scenes:
+            print(f"{scene}: rendering the cover frame…")
+            print(f"{scene}: {make_cover(ep, scene, args.quality, args.cover)}")
+        return 0
     errors = render_sources(ep, scenes, args.quality)
 
     def one(scene: str) -> None:
@@ -539,7 +548,7 @@ def main(argv: list[str] | None = None) -> int:
             return
         print(f"{scene}: making the clip…")
         try:
-            print(f"{scene}: {make_short(ep, scene, args.quality, cta, args.cover)}")
+            print(f"{scene}: {make_short(ep, scene, args.quality, cta)}")
         except (RuntimeError, subprocess.CalledProcessError) as e:
             errors.append(f"{scene}: {e}")
 

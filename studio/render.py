@@ -152,10 +152,16 @@ def render_scene(ep: Episode, job: Job, quality: str) -> Path:
 
 
 def render_still(
-    ep: Episode, scene: str, t: float, fmt: str, dest: Path, quality: str = "l"
+    ep: Episode,
+    scene: str,
+    t: float,
+    fmt: str,
+    dest: Path,
+    quality: str = "l",
+    captions: bool = True,
 ) -> Path:
     log = ep.media / "logs" / f"{scene}_still.log"
-    out = _run_manim(ep, Job(scene, fmt), quality, log, still_at=t)
+    out = _run_manim(ep, Job(scene, fmt, captions), quality, log, still_at=t)
     dest.parent.mkdir(parents=True, exist_ok=True)
     os.replace(out, dest)
     return dest
